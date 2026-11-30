@@ -47,3 +47,7 @@ out/
 .vscode/
 nbproject/
 .factorypath
+
+# Python / experiments
+.venv/
+__pycache__/
