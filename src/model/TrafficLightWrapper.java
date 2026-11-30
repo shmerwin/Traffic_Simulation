@@ -5,7 +5,7 @@ import de.tudresden.sumo.cmd.Trafficlight;
 import de.tudresden.sumo.objects.SumoGeometry;
 import de.tudresden.sumo.objects.SumoStringList;
 import de.tudresden.sumo.objects.SumoTLSProgram;
-import it.polito.appeal.traci.SumoTraciConnection;
+import traci.TraciConnection;
 
 import javafx.scene.paint.Color;
 import java.lang.reflect.Method;
@@ -23,7 +23,7 @@ public class TrafficLightWrapper {
     private static final Logger log = Logger.getLogger(TrafficLightWrapper.class.getName());
 
     private final String id;
-    private final SumoTraciConnection conn;
+    private final TraciConnection conn;
     private String currentState = "";
     private int currentPhase = 0;
     private int numPhases = 0;
@@ -47,7 +47,7 @@ public class TrafficLightWrapper {
      * @param id The id of the traffic light
      * @param conn The connection to sumo
      */
-    public TrafficLightWrapper(String id, SumoTraciConnection conn) {
+    public TrafficLightWrapper(String id, TraciConnection conn) {
         this.id = id;
         this.conn = conn;
         loadLanes();

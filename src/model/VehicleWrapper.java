@@ -3,7 +3,7 @@ package model;
 import de.tudresden.sumo.cmd.Vehicle;
 import de.tudresden.sumo.objects.SumoColor;
 import de.tudresden.sumo.objects.SumoPosition2D;
-import it.polito.appeal.traci.SumoTraciConnection;
+import traci.TraciConnection;
 
 import javafx.scene.paint.Color;
 import java.util.logging.Level;
@@ -18,7 +18,7 @@ public class VehicleWrapper {
     private static final Logger log = Logger.getLogger(VehicleWrapper.class.getName());
 
     private final String id;
-    private final SumoTraciConnection conn;
+    private final TraciConnection conn;
     private double x, y, angle, speed;
     private double length, width;
     private Color color;
@@ -32,7 +32,7 @@ public class VehicleWrapper {
      * @param id The id of the vehicle in sumo
      * @param conn The connection to sumo
      */
-    public VehicleWrapper(String id, SumoTraciConnection conn) {
+    public VehicleWrapper(String id, TraciConnection conn) {
         this.id = id;
         this.conn = conn;
         this.spawnTime = System.currentTimeMillis();

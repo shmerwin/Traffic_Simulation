@@ -4,7 +4,7 @@ import de.tudresden.sumo.cmd.Edge;
 import de.tudresden.sumo.cmd.Lane;
 import de.tudresden.sumo.objects.SumoGeometry;
 import de.tudresden.sumo.objects.SumoPosition2D;
-import it.polito.appeal.traci.SumoTraciConnection;
+import traci.TraciConnection;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +14,7 @@ import java.util.List;
 public class EdgeWrapper {
 
     private final String id;
-    private final SumoTraciConnection conn;
+    private final TraciConnection conn;
     private List<SumoPosition2D> shapePoints;
     private double width;
     private double length;
@@ -25,7 +25,7 @@ public class EdgeWrapper {
      * @param id the id of the edge
      * @param conn the connection
      */
-    public EdgeWrapper(String id, SumoTraciConnection conn) {
+    public EdgeWrapper(String id, TraciConnection conn) {
     this.id = id;
     this.conn = conn;
     fetchGeometry();
