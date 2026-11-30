@@ -1,0 +1,39 @@
+<routes>
+    <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="5" minGap="2.5" maxSpeed="13.89"/>
+    <flow id="p0_EW" type="car" begin="0" end="1200" from="E2C" to="C2W" probability="0.1750" departLane="best" departSpeed="max"/>
+    <flow id="p0_EN" type="car" begin="0" end="1200" from="E2C" to="C2N" probability="0.0375" departLane="best" departSpeed="max"/>
+    <flow id="p0_ES" type="car" begin="0" end="1200" from="E2C" to="C2S" probability="0.0375" departLane="best" departSpeed="max"/>
+    <flow id="p0_WE" type="car" begin="0" end="1200" from="W2C" to="C2E" probability="0.1750" departLane="best" departSpeed="max"/>
+    <flow id="p0_WS" type="car" begin="0" end="1200" from="W2C" to="C2S" probability="0.0375" departLane="best" departSpeed="max"/>
+    <flow id="p0_WN" type="car" begin="0" end="1200" from="W2C" to="C2N" probability="0.0375" departLane="best" departSpeed="max"/>
+    <flow id="p0_NS" type="car" begin="0" end="1200" from="N2C" to="C2S" probability="0.0350" departLane="best" departSpeed="max"/>
+    <flow id="p0_NW" type="car" begin="0" end="1200" from="N2C" to="C2W" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p0_NE" type="car" begin="0" end="1200" from="N2C" to="C2E" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p0_SN" type="car" begin="0" end="1200" from="S2C" to="C2N" probability="0.0350" departLane="best" departSpeed="max"/>
+    <flow id="p0_SE" type="car" begin="0" end="1200" from="S2C" to="C2E" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p0_SW" type="car" begin="0" end="1200" from="S2C" to="C2W" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p1_EW" type="car" begin="1200" end="2400" from="E2C" to="C2W" probability="0.0840" departLane="best" departSpeed="max"/>
+    <flow id="p1_EN" type="car" begin="1200" end="2400" from="E2C" to="C2N" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p1_ES" type="car" begin="1200" end="2400" from="E2C" to="C2S" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p1_WE" type="car" begin="1200" end="2400" from="W2C" to="C2E" probability="0.0840" departLane="best" departSpeed="max"/>
+    <flow id="p1_WS" type="car" begin="1200" end="2400" from="W2C" to="C2S" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p1_WN" type="car" begin="1200" end="2400" from="W2C" to="C2N" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p1_NS" type="car" begin="1200" end="2400" from="N2C" to="C2S" probability="0.0840" departLane="best" departSpeed="max"/>
+    <flow id="p1_NW" type="car" begin="1200" end="2400" from="N2C" to="C2W" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p1_NE" type="car" begin="1200" end="2400" from="N2C" to="C2E" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p1_SN" type="car" begin="1200" end="2400" from="S2C" to="C2N" probability="0.0840" departLane="best" departSpeed="max"/>
+    <flow id="p1_SE" type="car" begin="1200" end="2400" from="S2C" to="C2E" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p1_SW" type="car" begin="1200" end="2400" from="S2C" to="C2W" probability="0.0180" departLane="best" departSpeed="max"/>
+    <flow id="p2_EW" type="car" begin="2400" end="3600" from="E2C" to="C2W" probability="0.0350" departLane="best" departSpeed="max"/>
+    <flow id="p2_EN" type="car" begin="2400" end="3600" from="E2C" to="C2N" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p2_ES" type="car" begin="2400" end="3600" from="E2C" to="C2S" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p2_WE" type="car" begin="2400" end="3600" from="W2C" to="C2E" probability="0.0350" departLane="best" departSpeed="max"/>
+    <flow id="p2_WS" type="car" begin="2400" end="3600" from="W2C" to="C2S" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p2_WN" type="car" begin="2400" end="3600" from="W2C" to="C2N" probability="0.0075" departLane="best" departSpeed="max"/>
+    <flow id="p2_NS" type="car" begin="2400" end="3600" from="N2C" to="C2S" probability="0.1750" departLane="best" departSpeed="max"/>
+    <flow id="p2_NW" type="car" begin="2400" end="3600" from="N2C" to="C2W" probability="0.0375" departLane="best" departSpeed="max"/>
+    <flow id="p2_NE" type="car" begin="2400" end="3600" from="N2C" to="C2E" probability="0.0375" departLane="best" departSpeed="max"/>
+    <flow id="p2_SN" type="car" begin="2400" end="3600" from="S2C" to="C2N" probability="0.1750" departLane="best" departSpeed="max"/>
+    <flow id="p2_SE" type="car" begin="2400" end="3600" from="S2C" to="C2E" probability="0.0375" departLane="best" departSpeed="max"/>
+    <flow id="p2_SW" type="car" begin="2400" end="3600" from="S2C" to="C2W" probability="0.0375" departLane="best" departSpeed="max"/>
+</routes>
