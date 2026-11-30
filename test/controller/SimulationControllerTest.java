@@ -1,0 +1,99 @@
+package controller;
+
+import de.tudresden.sumo.cmd.Lane;
+import de.tudresden.sumo.cmd.Simulation;
+import de.tudresden.sumo.cmd.Trafficlight;
+import de.tudresden.sumo.cmd.Vehicle;
+import de.tudresden.sumo.objects.SumoBoundingBox;
+import de.tudresden.sumo.objects.SumoStage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import traci.FakeTraciConnection;
+
+import static controller.Fixtures.strings;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Wires the controller against a fake SUMO and checks the parts the GUI relies on.
+ */
+class SimulationControllerTest {
+
+    private final FakeTraciConnection fake = new FakeTraciConnection();
+    private SimulationController controller;
+
+    @BeforeEach
+    void setUp() {
+        fake.answer(Simulation.getNetBoundary(), new SumoBoundingBox(0, 0, 100, 100))
+                .answer(Lane.getIDList(), strings("a_0", "b_0"))
+                .answer(Lane.getAllowed("a_0"), strings()).answer(Lane.getDisallowed("a_0"), strings())
+                .answer(Lane.getAllowed("b_0"), strings()).answer(Lane.getDisallowed("b_0"), strings())
+                .answer(Simulation.findRoute("a", "a", "DEFAULT_VEHTYPE", 0.0, 0), new SumoStage())
+                .answer(Simulation.findRoute("b", "b", "DEFAULT_VEHTYPE", 0.0, 0), new SumoStage())
+                .answer(Trafficlight.getIDList(), strings());
+        controller = new SimulationController("sumo", "test.sumocfg", (sumo, config) -> fake);
+    }
+
+    @AfterEach
+    void tearDown() {
+        controller.stop();
+    }
+
+    @Test
+    void startConnectionLoadsTheNetworkAndStaysPaused() throws Exception {
+        controller.startConnection();
+
+        assertEquals(java.util.List.of("Random Route", "a", "b"), controller.getRouteList());
+        assertEquals(100, controller.getMapWidth());
+        assertTrue(controller.isPaused());
+    }
+
+    @Test
+    void stepSynchronizesVehiclesWithSumo() throws Exception {
+        Fixtures.vehicle(fake, "v1", 10, 80, 10, "a");
+        Fixtures.vehicle(fake, "v2", 10, 20, 0, "b");
+        fake.answerInOrder(Vehicle.getIDList(), strings("v1", "v2"), strings("v2"));
+        controller.startConnection();
+
+        controller.afterStep(fake, 1);
+        assertEquals(2, controller.getActiveVehicles().size());
+        assertEquals(18.0, controller.getCurrentAvgSpeed(), 1e-9);
+
+        controller.afterStep(fake, 2);
+        assertEquals(java.util.Set.of("v2"), controller.getActiveVehicles().keySet());
+        assertEquals(2, controller.getSpeedHistory().size());
+    }
+
+    @Test
+    void positionFilterUsesMapCenter() throws Exception {
+        Fixtures.vehicle(fake, "north", 10, 80, 10, "a");
+        Fixtures.vehicle(fake, "south", 10, 20, 10, "b");
+        fake.answer(Vehicle.getIDList(), strings("north", "south"));
+        controller.startConnection();
+        controller.afterStep(fake, 1);
+
+        controller.setActiveFilter("North Side");
+
+        assertTrue(controller.matchesFilter(controller.getActiveVehicles().get("north")));
+        assertEquals(false, controller.matchesFilter(controller.getActiveVehicles().get("south")));
+    }
+
+    @Test
+    void stopClosesTheConnection() throws Exception {
+        controller.startConnection();
+        controller.stop();
+
+        assertTrue(fake.isClosed());
+    }
+
+    @Test
+    void failingStartIsReportedAsSimulationException() {
+        SimulationController broken = new SimulationController("sumo", "missing.sumocfg", (sumo, config) -> {
+            throw new java.io.IOException("sumo not found");
+        });
+
+        assertThrows(SimulationException.class, broken::startConnection);
+    }
+}

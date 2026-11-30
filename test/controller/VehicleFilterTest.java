@@ -3,18 +3,20 @@ package controller;
 import javafx.scene.paint.Color;
 import model.VehicleWrapper;
 import org.junit.jupiter.api.Test;
+import traci.FakeTraciConnection;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins down the behaviour of the vehicle filter used by the map, the statistics panel and the exports.
- * The wrappers are created without a SUMO connection, so they fall back to their default values.
  */
 class VehicleFilterTest {
 
     private static VehicleWrapper car(Color color) {
-        VehicleWrapper car = new VehicleWrapper("v", null);
+        FakeTraciConnection fake = new FakeTraciConnection();
+        Fixtures.vehicle(fake, "v", 0, 0, 0, "e1");
+        VehicleWrapper car = new VehicleWrapper("v", fake);
         car.setColor(color);
         return car;
     }
