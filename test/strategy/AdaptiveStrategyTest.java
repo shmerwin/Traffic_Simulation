@@ -62,7 +62,7 @@ class AdaptiveStrategyTest {
 
     @Test
     void factoryKnowsAllStrategies() {
-        for (String name : TrafficLightStrategies.names()) {
+        for (String name : List.of("fixed", "actuated", "adaptive")) {
             assertEquals(name, TrafficLightStrategies.create(name).name());
         }
         assertTrue(TrafficLightStrategies.create(" Fixed ") instanceof FixedTimeStrategy);

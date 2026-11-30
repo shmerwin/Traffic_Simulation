@@ -26,7 +26,7 @@ public final class BatchMain {
     public static void main(String[] args) throws Exception {
         if (args.length == 0 || args[0].equals("--help")) {
             System.out.println("usage: --batch <scenario.properties> [key=value ...]");
-            System.out.println("keys: map, duration, scale, seeds, strategies (" + TrafficLightStrategies.names() + "), output, sumo");
+            System.out.println("keys: map, duration, scale, seeds, strategies (" + TrafficLightStrategies.names() + "), output, sumo, rl.policy");
             return;
         }
         // keep the console readable; warnings and errors are still shown
@@ -36,7 +36,8 @@ public final class BatchMain {
         System.out.printf(Locale.US, "Running %d simulation(s) of %s (%d s, scale %.2f)%n",
                 config.runCount(), config.map(), config.durationSeconds(), config.scale());
 
-        List<RunResult> results = new BatchRunner(TrafficLightStrategies::create).runAll(config);
+        Path rlPolicy = Path.of(config.properties().getProperty("rl.policy", "rl/policy/qtable.csv").trim());
+        List<RunResult> results = new BatchRunner(name -> TrafficLightStrategies.create(name, rlPolicy)).runAll(config);
         ResultWriter.write(config.output(), results);
 
         printSummary(results);
