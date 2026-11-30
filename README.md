@@ -23,7 +23,12 @@ This was a five-person university team project:
 
 ## My contributions
 
-TODO(Sherwin): describe your part
+Sherwin Nourinfar authored about two thirds of the commits. Main areas:
+
+- **Simulation core:** designed and refactored `SimulationController` (vehicle injection with offsets, crash fixes, stress-test mode) and the traffic-light wrapper (phase handling, clickable traffic lights, adaptive logic).
+- **Rendering & UI:** performance work on the JavaFX map canvas, statistics and CSV/PDF export with filters, application layout.
+- **Build & tooling:** Maven setup including the bundled TraCI library, packaging, structured file logging and custom exceptions, Javadoc.
+- **Maps:** prepared and tuned the SUMO networks (Frankfurt, Langen, Offenbach), including junction joining for the Frankfurt case study.
 
 ## Core features
 
