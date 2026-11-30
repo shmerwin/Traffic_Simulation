@@ -1,87 +1,97 @@
-This project is a Java-based application designed to control and monitor the Eclipse SUMO (Simulation of Urban MObility) engine in real-time. Developed as part of a university project at the Frankfurt University of Applied Sciences, it provides a high-level interface for traffic analysis, adaptive signal control, and dynamic vehicle interaction.
-----------------------
-Team Members
------------------------
+# Traffic Simulation – Real-Time SUMO Control with JavaFX
 
+A Java desktop application for controlling and monitoring the [Eclipse SUMO](https://eclipse.dev/sumo/) (Simulation of Urban MObility) engine in real time. It was developed as a team project at the Frankfurt University of Applied Sciences and provides a high-level interface for traffic analysis, adaptive signal control, and dynamic vehicle interaction.
 
-    Sherwin Nourinfar
+**Tech stack:** Java 21 · JavaFX 21 · SUMO / TraCI (TraaS) · Apache PDFBox · Maven
 
-    David Eslami Amirabadi
+<!--
+  Screenshot / demo placeholder.
+  Add a screenshot or GIF of the running application (with SUMO connected) as
+  docs/screenshot.png (or docs/demo.gif) and replace this comment with:
+  ![Traffic Simulation – Frankfurt network](docs/screenshot.png)
+-->
 
-    Cagla Aktas
+## Team
 
-    Ha Cuong Tran
+This was a five-person university team project:
 
-    Huu Van Duc
+- Sherwin Nourinfar
+- David Eslami Amirabadi
+- Cagla Aktas
+- Ha Cuong Tran
+- Huu Van Duc
 
-Core Features
-----------------------
+## My contributions
 
+Sherwin Nourinfar authored about two thirds of the commits. Main areas:
 
-    Real-Time TraCI Integration: Bi-directional communication with SUMO using the TraCI API, allowing for live data extraction and command injection.
-    
-    Adaptive Traffic Light Control: An intelligent control loop that monitors lane occupancy and waiting times to dynamically adjust signal phases, reducing congestion.
-    
-    High-Performance Map Rendering: A custom JavaFX-based canvas capable of rendering large-scale networks (e.g., Frankfurt am Main) with smooth zooming and panning.
-    
-    Dynamic Vehicle Spawning: Interface to inject vehicles with specific types, colors, and speeds. Includes a "Stress Test" mode to evaluate network capacity.
-    
-    Performance Optimization: Implementation of a batch-processing system for TraCI queries to ensure UI responsiveness even in complex urban scenarios.
-    
-    Data Export: Functionality to generate simulation reports in CSV and PDF formats, including speed history and travel time distributions.
+- **Simulation core:** designed and refactored `SimulationController` (vehicle injection with offsets, crash fixes, stress-test mode) and the traffic-light wrapper (phase handling, clickable traffic lights, adaptive logic).
+- **Rendering & UI:** performance work on the JavaFX map canvas, statistics and CSV/PDF export with filters, application layout.
+- **Build & tooling:** Maven setup including the bundled TraCI library, packaging, structured file logging and custom exceptions, Javadoc.
+- **Maps:** prepared and tuned the SUMO networks (Frankfurt, Langen, Offenbach), including junction joining for the Frankfurt case study.
 
+## Core features
 
-Technical Challenges Solved
-------------------------
+- **Real-time TraCI integration** – bi-directional communication with SUMO via the TraCI API for live data extraction and command injection.
+- **Adaptive traffic light control** – a control loop that monitors lane occupancy and waiting times to dynamically adjust signal phases and reduce congestion.
+- **High-performance map rendering** – a custom JavaFX canvas that renders large networks (e.g. Frankfurt am Main) with smooth zooming and panning.
+- **Dynamic vehicle spawning** – inject vehicles with specific types, colors, and speeds, including a "stress test" mode to evaluate network capacity.
+- **Performance optimization** – batch processing of TraCI queries keeps the UI responsive even in complex urban scenarios.
+- **Data export** – simulation reports in CSV and PDF format, including speed history and travel-time distributions.
 
+## Technical challenges solved
 
-    Thread Synchronization
-    
-    To prevent race conditions between the JavaFX UI thread and the simulation backend, a robust locking mechanism (traciLock) was implemented. This ensures that only one thread communicates with the SUMO server at a time, preventing socket corruption.
-    Network Scaling (Frankfurt Case Study)
-    
-    Simulating large-scale networks like Frankfurt presented significant performance hurdles. We optimized the network topology (joining junctions within 45m) and throttled traffic light logic updates to prevent "Thread Starvation," ensuring the simulation remains interactive under heavy load.
-    Dynamic Routing
-    
-    Vehicles are equipped with rerouting devices, allowing them to autonomously find alternative paths when encountering congestion caused by traffic signal adjustments or high-density traffic injections.
-    
-Prerequisites
----------------------------------------
+### Thread synchronization
 
-    Java JDK 17 or higher.
-    
-    Eclipse SUMO (Version 1.21.0 or higher recommended).
+To prevent race conditions between the JavaFX UI thread and the simulation backend, a locking mechanism (`traciLock`) ensures that only one thread communicates with the SUMO server at a time, preventing socket corruption.
 
-    Environment Variables: The SUMO bin directory must be added to your system's PATH variable so that sumo and sumo-gui can be called from the terminal.
+### Network scaling (Frankfurt case study)
 
-    Maven for dependency management.
-    
-Installation & Usage    
-----------------------------------
+Simulating a large network like Frankfurt caused significant performance problems. The network topology was optimized (joining junctions within 45 m) and traffic light logic updates were throttled to prevent thread starvation, so the simulation stays interactive under heavy load.
 
-Clone the Repository:
+### Dynamic routing
 
+Vehicles are equipped with rerouting devices, allowing them to find alternative paths autonomously when they encounter congestion caused by signal adjustments or high-density traffic injections.
 
-    Open in IDE: Import the project as a Maven project to automatically resolve dependencies (PDFBox, TraCI4J).
-    
-    Run the Application: Execute src/controller/MainLauncher.java.
-    
-    Simulation Steps:
-    
-    Press Play to initialize the TraCI connection.
-    
-    Use the panels on the right for controls
-    
+## Prerequisites
 
-Project Structure
---------------------------------
+- **JDK 21** or newer (the project is compiled with `maven.compiler.source/target = 21`).
+- **Eclipse SUMO** (1.21.0 or newer recommended; the bundled scenarios were generated with SUMO 1.25.0).
+- The SUMO `bin` directory must be on your `PATH` – the application starts the `sumo` binary by name.
+- **Maven 3.x** (standalone or the one bundled with your IDE).
 
+## Build & run
 
+```bash
+git clone https://github.com/shmerwin/Traffic_Simulation.git
+cd Traffic_Simulation
 
-src/controller/: Manages the main simulation loop, TraCI connection lifecycle, and event handling.
+# Build a self-contained ("shaded") jar including JavaFX and all dependencies
+mvn package
 
-src/model/: Contains data wrappers for Vehicle, TrafficLight, and Edge objects, handling state synchronization.
+# Run it from the repository root (the scenario path is relative to it)
+java -jar target/TrafficSimulation-1.0-SNAPSHOT.jar
+```
 
-src/view/: JavaFX UI components, including the custom map canvas and dashboard.
+Alternatively, import the project as a Maven project in your IDE and run `controller.MainLauncher` with the repository root as the working directory.
 
-sumofiles/: Contains optimized .net.xml files, route definitions, and configuration files.
+In the application:
+
+1. Press **Play** to start SUMO and open the TraCI connection.
+2. Use the panels on the right to control traffic lights, spawn vehicles, and view statistics.
+
+> **Note on the TraCI dependency:** the TraCI/TraaS client library is not published on Maven Central. It is shipped in the in-project Maven repository under [`repo/`](repo/) and resolved automatically via the `local-repo` entry in `pom.xml` – no manual `mvn install:install-file` step is needed.
+
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| `src/controller/` | Main simulation loop, TraCI connection lifecycle, event handling, report export |
+| `src/model/` | Data wrappers for vehicles, traffic lights, and edges, handling state synchronization |
+| `src/view/` | JavaFX UI components, including the custom map canvas and dashboard panels |
+| `resources/` | UI assets |
+| `sumofiles/` | SUMO scenarios (Frankfurt, Langen, Offenbach): networks, routes, and `.sumocfg` configurations |
+| `repo/` | In-project Maven repository containing the TraCI client library |
+| `docs/` | Screenshots / demo material for this README |
+
+The application loads `sumofiles/frankfurt/frankfurt_city.sumocfg` by default (see `src/controller/Main.java`).

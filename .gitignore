@@ -35,3 +35,15 @@ jdk-*/
 *.exe
 *.zip
 *.msi
+
+# Build output
+out/
+*.jar
+!repo/**/*.jar
+
+# More IDE / editor files
+*.iws
+*.ipr
+.vscode/
+nbproject/
+.factorypath
