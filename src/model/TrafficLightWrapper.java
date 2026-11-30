@@ -12,6 +12,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,6 +31,8 @@ public class TrafficLightWrapper {
 
     private final List<String> controlledLanes = new ArrayList<>();
     private long lastSwitchTime = 0;
+    // time source for lastSwitchTime; wall clock in the GUI, simulation time in batch runs
+    private LongSupplier clock = System::currentTimeMillis;
 
     /**
      * Represents a single tl regardless of it being a junction or not
@@ -152,7 +155,7 @@ public class TrafficLightWrapper {
             int nextIndex = (currentPhase + 1) % numPhases;
             conn.do_job_set(Trafficlight.setPhase(id, nextIndex));
             updateData();
-            this.lastSwitchTime = System.currentTimeMillis();
+            this.lastSwitchTime = clock.getAsLong();
         } catch (Exception e) {
             log.log(Level.SEVERE, "Error switching phase for TLS " + id, e);
         }
@@ -256,5 +259,10 @@ public class TrafficLightWrapper {
     public int getNumPhases() { return numPhases; }
     public List<SignalPoint> getSignalPoints() { return signalPoints; }
     public long getLastSwitchTime() { return lastSwitchTime; }
+
+    /**
+     * Sets the time source (in milliseconds) used to remember when the phase was last switched.
+     */
+    public void setClock(LongSupplier clock) { this.clock = clock; }
     }
 

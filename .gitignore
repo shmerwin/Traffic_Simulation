@@ -51,3 +51,4 @@ nbproject/
 # Python / experiments
 .venv/
 __pycache__/
+results/
