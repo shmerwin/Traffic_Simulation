@@ -1,6 +1,7 @@
 package view;
 
 import controller.SimulationController;
+import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.geometry.VPos;
 import javafx.scene.SnapshotParameters;
@@ -206,6 +207,8 @@ public class FxMapCanvas extends Canvas {
 
         if (e.getDeltaY() < 0) zoom /= factor;
         else zoom *= factor;
+        // the cached map is rendered sharp again 150 ms after the last scroll step
+        rerenderAfterZoom.playFromStart();
 
         double after = getScale();
         camX = mouseSimX - (e.getX() - w / 2.0) / after;
@@ -314,13 +317,12 @@ public class FxMapCanvas extends Canvas {
             double shiftX = (layerCamX - camX) * s;
             double shiftY = (camY - layerCamY) * s;
             boolean inside = Math.abs(shiftX) <= layerMarginX && Math.abs(shiftY) <= layerMarginY;
-            if (layerZoom != zoom) {
-                // zooming: show the old image scaled for a moment, render the new one when scrolling stops
+            if (layerZoom != zoom && rerenderAfterZoom.getStatus() == Animation.Status.RUNNING) {
+                // still scrolling: show the old image scaled, the sharp one follows when scrolling stops
                 paintLayer(gc, w, h, s);
-                rerenderAfterZoom.playFromStart();
                 return;
             }
-            if (inside) {
+            if (layerZoom == zoom && inside) {
                 paintLayer(gc, w, h, s);
                 return;
             }
