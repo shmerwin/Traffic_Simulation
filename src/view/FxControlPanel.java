@@ -85,6 +85,11 @@ public class FxControlPanel extends HBox {
             }
         });
         pauseButton.setOnAction(e -> controller.pause());
+        Button stepButton = new Button("\u23ED  Step");
+        stepButton.setOnAction(e -> {
+            controller.pause();
+            controller.stepOnce();
+        });
         fitButton.setOnAction(e -> onFitMap.run());
 
         exportCsvButton.setOnAction(e -> exportCsv());
@@ -118,7 +123,7 @@ public class FxControlPanel extends HBox {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         // Add all control components (children) to our HBox so they are displayed
-        getChildren().addAll(titleBox, separator(), playButton, pauseButton, separator(),
+        getChildren().addAll(titleBox, separator(), playButton, pauseButton, stepButton, separator(),
                 speedLabel, speedSlider, speedValue, separator(), signalLabel, signalMode, separator(), fitButton,
                 spacer, exportCsvButton, exportPdfButton);
     }

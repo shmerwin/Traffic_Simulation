@@ -7,7 +7,6 @@ import javafx.geometry.VPos;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.control.Alert;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
@@ -26,6 +25,7 @@ import model.TrafficLightWrapper;
 import model.VehicleWrapper;
 import de.tudresden.sumo.objects.SumoPosition2D;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -80,6 +80,13 @@ public class FxMapCanvas extends Canvas {
     // traffic light selected in the side panel, highlighted on the map
     private TrafficLightWrapper selectedLight;
     private Consumer<TrafficLightWrapper> onTrafficLightClicked = tls -> {};
+
+    // vehicle selected by a click: highlighted, its remaining route drawn, optionally followed by the camera
+    private String selectedVehicleId;
+    private List<String> selectedRoute = List.of();
+    private boolean followVehicle;
+    private Consumer<VehicleWrapper> onVehicleClicked = car -> {};
+    private Map<String, EdgeWrapper> laneById = Map.of();
     private static final Color COLOR_SELECTION = Color.web("#3b82f6");
 
     // cached image of the static map layers and the view it was rendered for
@@ -119,6 +126,36 @@ public class FxMapCanvas extends Canvas {
             lastMouseY = e.getY();
             draw();
         });
+    }
+
+    /** Called when the user clicks a vehicle on the map. */
+    public void setOnVehicleClicked(Consumer<VehicleWrapper> onVehicleClicked) {
+        this.onVehicleClicked = onVehicleClicked;
+    }
+
+    /** Highlights a vehicle and draws the given remaining route (edge ids). */
+    public void selectVehicle(String vehicleId, List<String> route) {
+        selectedVehicleId = vehicleId;
+        selectedRoute = route == null ? List.of() : List.copyOf(route);
+        draw();
+    }
+
+    public void updateRoute(List<String> route) {
+        selectedRoute = route == null ? List.of() : List.copyOf(route);
+    }
+
+    public void clearVehicleSelection() {
+        selectedVehicleId = null;
+        selectedRoute = List.of();
+        followVehicle = false;
+        draw();
+    }
+
+    /** While on, every frame centers the selected vehicle. */
+    public void setFollowVehicle(boolean follow) {
+        followVehicle = follow;
+        if (follow && zoom < FOCUS_ZOOM) zoom = FOCUS_ZOOM;
+        draw();
     }
 
     /** Called when the user clicks a stop line on the map. */
@@ -164,7 +201,7 @@ public class FxMapCanvas extends Canvas {
             for (VehicleWrapper car : vehicles.values()) {
                 double dist = Math.hypot(car.getX() - clickSimX, car.getY() - clickSimY);
                 if (dist < Math.max(minRadius, car.getLength() / 2.0)) {
-                    showVehicleInfo(car);
+                    onVehicleClicked.accept(car);
                     return;
                 }
             }
@@ -182,23 +219,6 @@ public class FxMapCanvas extends Canvas {
                 }
             }
         }
-    }
-
-    private void showVehicleInfo(VehicleWrapper car) {
-        Alert alert = Theme.alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Vehicle Info");
-        alert.setHeaderText("Vehicle Details");
-
-        String typeStr = (car.getType() != null) ? car.getType() : "Unknown";
-
-        String infoText = "ID: " + car.getId() + "\n" +
-                "Type: " + typeStr + "\n" +
-                "Road: " + car.getRoadId() + "\n" +
-                "Speed: " + String.format("%.2f km/h", car.getSpeed() * 3.6) + "\n" +
-                "Color: " + car.getColor().toString();
-
-        alert.setContentText(infoText);
-        alert.showAndWait();
     }
 
     @Override
@@ -267,6 +287,12 @@ public class FxMapCanvas extends Canvas {
             staticLayer = null;
         }
 
+        VehicleWrapper selectedCar = selectedVehicleId == null ? null : controller.getActiveVehicles().get(selectedVehicleId);
+        if (followVehicle && selectedCar != null) {
+            camX = selectedCar.getX();
+            camY = selectedCar.getY();
+        }
+
         double s = getScale();
 
         // 1.-5. the parts of the map that do not move come from the cached image
@@ -303,6 +329,11 @@ public class FxMapCanvas extends Canvas {
             }
         }
 
+        // 6b. remaining route of the selected vehicle
+        if (selectedCar != null && !selectedRoute.isEmpty()) {
+            drawRoute(gc, s);
+        }
+
         // 7. vehicles
         Map<String, VehicleWrapper> vehicles = controller.getActiveVehicles();
         int shownCars = 0;
@@ -318,6 +349,13 @@ public class FxMapCanvas extends Canvas {
                     }
                 }
             }
+        }
+
+        if (selectedCar != null) {
+            double r = Math.max(selectedCar.getLength(), 12 / s);
+            gc.setStroke(COLOR_SELECTION);
+            gc.setLineWidth(2.5 / s);
+            gc.strokeOval(selectedCar.getX() - r, selectedCar.getY() - r, 2 * r, 2 * r);
         }
 
         // 8. selected traffic light
@@ -694,6 +732,29 @@ public class FxMapCanvas extends Canvas {
         gc.restore();
         gc.setTextAlign(TextAlignment.LEFT);
         gc.setTextBaseline(VPos.BASELINE);
+    }
+
+    /**
+     * The remaining route as a wide translucent band along the rightmost lane of each edge.
+     */
+    private void drawRoute(GraphicsContext gc, double scale) {
+        if (laneById.size() != controller.getMapEdges().size()) {
+            Map<String, EdgeWrapper> lanes = new HashMap<>();
+            for (EdgeWrapper lane : controller.getMapEdges()) lanes.put(lane.getId(), lane);
+            laneById = lanes;
+        }
+        gc.setStroke(COLOR_SELECTION.deriveColor(0, 1, 1, 0.55));
+        gc.setLineWidth(Math.max(3.0, 5.0 / scale));
+        gc.setLineCap(StrokeLineCap.ROUND);
+        for (String edge : selectedRoute) {
+            EdgeWrapper lane = laneById.get(edge + "_0");
+            if (lane == null || lane.getShapePoints().size() < 2) continue;
+            List<SumoPosition2D> points = lane.getShapePoints();
+            gc.beginPath();
+            gc.moveTo(points.get(0).x, points.get(0).y);
+            for (int i = 1; i < points.size(); i++) gc.lineTo(points.get(i).x, points.get(i).y);
+            gc.stroke();
+        }
     }
 
     private static Color signalColor(Color state) {

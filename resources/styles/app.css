@@ -277,3 +277,33 @@
 .signal-yellow { -fx-background-color: #facc15; }
 .signal-green { -fx-background-color: #22c55e; }
 .signal-off { -fx-background-color: #6b7280; }
+
+/* ---------- card floating over the map ---------- */
+
+.map-card {
+    -fx-background-color: rgba(15, 18, 22, 0.88);
+    -fx-background-radius: 10;
+    -fx-border-color: #2c323b;
+    -fx-border-radius: 10;
+}
+
+.card-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-text;
+}
+
+.card-line {
+    -fx-text-fill: -app-muted;
+}
+
+.card-close {
+    -fx-background-color: transparent;
+    -fx-text-fill: -app-muted;
+    -fx-padding: 0 4 0 4;
+}
+
+.toggle-button:selected {
+    -fx-base: #2563eb;
+    -fx-text-fill: white;
+}
