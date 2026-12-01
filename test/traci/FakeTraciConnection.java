@@ -1,5 +1,6 @@
 package traci;
 
+import de.tudresden.sumo.subscription.SubscribtionVariable;
 import de.tudresden.sumo.util.SumoCommand;
 
 import java.util.ArrayDeque;
@@ -20,6 +21,8 @@ public class FakeTraciConnection implements TraciConnection {
     private final Map<String, Deque<Object>> answers = new HashMap<>();
     private final Set<String> failing = new HashSet<>();
     private final List<SumoCommand> setCommands = new ArrayList<>();
+    private final Map<String, Integer> queryCounts = new HashMap<>();
+    private final List<String> subscriptions = new ArrayList<>();
     private Runnable onTimestep = () -> {};
     private int steps;
     private boolean closed;
@@ -57,6 +60,7 @@ public class FakeTraciConnection implements TraciConnection {
     @Override
     public Object do_job_get(SumoCommand cmd) throws Exception {
         String key = key(cmd);
+        queryCounts.merge(key, 1, Integer::sum);
         if (failing.contains(key)) {
             throw new Exception("SUMO error for query " + cmd.input1 + "/" + cmd.input2);
         }
@@ -96,4 +100,19 @@ public class FakeTraciConnection implements TraciConnection {
     }
 
     public int getSteps() { return steps; }
+
+    /** How often exactly this query was sent. */
+    public int queryCount(SumoCommand query) {
+        return queryCounts.getOrDefault(key(query), 0);
+    }
+
+    @Override
+    public void subscribe(SubscribtionVariable domain, String objectId, int... variables) {
+        StringBuilder entry = new StringBuilder(domain + " " + objectId);
+        for (int variable : variables) entry.append(' ').append(variable);
+        subscriptions.add(entry.toString());
+    }
+
+    /** Subscriptions as "domain objectId variable...". */
+    public List<String> getSubscriptions() { return subscriptions; }
 }

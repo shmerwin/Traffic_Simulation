@@ -1,5 +1,6 @@
 package traci;
 
+import de.tudresden.sumo.subscription.SubscribtionVariable;
 import de.tudresden.sumo.util.SumoCommand;
 
 /**
@@ -18,6 +19,14 @@ public interface TraciConnection {
 
     /** Advances the simulation by one step. */
     void do_timestep() throws Exception;
+
+    /**
+     * Asks SUMO to send these variables of the object with every time step, so reading them
+     * afterwards needs no extra round trip. Optional: connections that do not support it ignore it,
+     * and queries still work, only slower.
+     */
+    default void subscribe(SubscribtionVariable domain, String objectId, int... variables) throws Exception {
+    }
 
     /** Closes the connection; SUMO terminates afterwards. */
     void close();

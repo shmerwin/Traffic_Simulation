@@ -2,14 +2,17 @@ package model;
 
 import de.tudresden.sumo.cmd.Lane;
 import de.tudresden.sumo.cmd.Trafficlight;
+import de.tudresden.sumo.config.Constants;
 import de.tudresden.sumo.objects.SumoGeometry;
 import de.tudresden.sumo.objects.SumoStringList;
 import de.tudresden.sumo.objects.SumoTLSProgram;
+import de.tudresden.sumo.subscription.SubscribtionVariable;
 import traci.TraciConnection;
 
 import javafx.scene.paint.Color;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongSupplier;
@@ -203,8 +206,26 @@ public class TrafficLightWrapper {
         try {
             SumoStringList lanes = (SumoStringList) conn.do_job_get(Trafficlight.getControlledLanes(id));
             controlledLanes.addAll(lanes);
+            subscribe();
         } catch (Exception e) {
             log.warning("Could not load lanes for TLS " + id);
+        }
+    }
+
+    /**
+     * Lets SUMO send the signal state, the phase and the vehicle counts of the controlled lanes
+     * with every step; updateData() and getPhaseAnalysis() read them without extra queries.
+     */
+    private void subscribe() {
+        try {
+            conn.subscribe(SubscribtionVariable.trafficlight, id,
+                    Constants.TL_RED_YELLOW_GREEN_STATE, Constants.TL_CURRENT_PHASE);
+            for (String laneId : new LinkedHashSet<>(controlledLanes)) {
+                conn.subscribe(SubscribtionVariable.lane, laneId,
+                        Constants.LAST_STEP_VEHICLE_NUMBER, Constants.LAST_STEP_VEHICLE_HALTING_NUMBER);
+            }
+        } catch (Exception e) {
+            log.log(Level.FINE, "Subscriptions for TLS " + id + " not available, values are queried directly", e);
         }
     }
 

@@ -1,8 +1,10 @@
 package model;
 
 import de.tudresden.sumo.cmd.Vehicle;
+import de.tudresden.sumo.config.Constants;
 import de.tudresden.sumo.objects.SumoColor;
 import de.tudresden.sumo.objects.SumoPosition2D;
+import de.tudresden.sumo.subscription.SubscribtionVariable;
 import traci.TraciConnection;
 
 import javafx.scene.paint.Color;
@@ -26,6 +28,8 @@ public class VehicleWrapper {
     private String currentRoadId = "";
 
     private final long spawnTime;
+    // true once SUMO sends position, angle, speed and road with every step (see subscribe())
+    private boolean subscribed;
 
     /**
      * Instanciates a new VehicleWrapper object
@@ -37,6 +41,7 @@ public class VehicleWrapper {
         this.conn = conn;
         this.spawnTime = System.currentTimeMillis();
         fetchStaticData();
+        subscribe();
     }
 
     /**
@@ -68,9 +73,25 @@ public class VehicleWrapper {
     private int RGBLimiter(int val) { return Math.max(0, Math.min(255, val)); }
 
     /**
+     * Subscribes to the values read in updateData(), so they arrive with each simulation step
+     * instead of four separate queries. Fails for vehicles that are not inserted yet; then the
+     * next update tries again and the values are queried directly meanwhile.
+     */
+    private void subscribe() {
+        try {
+            conn.subscribe(SubscribtionVariable.vehicle, id,
+                    Constants.VAR_POSITION, Constants.VAR_ANGLE, Constants.VAR_SPEED, Constants.VAR_ROAD_ID);
+            subscribed = true;
+        } catch (Exception e) {
+            subscribed = false;
+        }
+    }
+
+    /**
      * Method to retrieve the position and speed of the vehicle
      */
     public void updateData() {
+        if (!subscribed) subscribe();
         try {
             SumoPosition2D pos = (SumoPosition2D) conn.do_job_get(Vehicle.getPosition(id));
             this.x = pos.x;
