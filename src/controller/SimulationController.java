@@ -75,6 +75,7 @@ public class SimulationController {
     // true while a GUI refresh is waiting in the JavaFX queue
     private final AtomicBoolean refreshQueued = new AtomicBoolean(false);
     private final Map<String, String> streetNames = new ConcurrentHashMap<>();
+    private final RoadClosures roadClosures = new RoadClosures();
 
     // View & Navigation
     private FxMainFrame view;
@@ -332,6 +333,46 @@ public class SimulationController {
 
     public void pause() {
         runner.pause();
+    }
+
+    /**
+     * Closes a road for all vehicles except emergency vehicles, e.g. to simulate an accident.
+     * Vehicles plan their routes again and drive around it.
+     */
+    public void closeRoad(String edgeId) {
+        changeRoad(edgeId, true);
+    }
+
+    /** Opens a closed road again. */
+    public void reopenRoad(String edgeId) {
+        changeRoad(edgeId, false);
+    }
+
+    public boolean isRoadClosed(String edgeId) {
+        return roadClosures.isClosed(edgeId);
+    }
+
+    public java.util.Set<String> getClosedRoads() {
+        return roadClosures.getClosedEdges();
+    }
+
+    private void changeRoad(String edgeId, boolean close) {
+        TraciConnection conn = runner.getConnection();
+        if (conn == null || edgeId == null || edgeId.startsWith(":")) return;
+        List<String> lanes = new ArrayList<>();
+        for (EdgeWrapper lane : network.getMapEdges()) {
+            int underscore = lane.getId().lastIndexOf('_');
+            if (underscore > 0 && lane.getId().substring(0, underscore).equals(edgeId)) lanes.add(lane.getId());
+        }
+        synchronized (traciLock) {
+            try {
+                if (close) roadClosures.close(conn, edgeId, lanes, activeVehicles.keySet());
+                else roadClosures.reopen(conn, edgeId, activeVehicles.keySet());
+            } catch (Exception e) {
+                log.log(Level.WARNING, "Could not " + (close ? "close" : "reopen") + " road " + edgeId, e);
+            }
+        }
+        if (view != null) Platform.runLater(view::refresh);
     }
 
     /** Advances the paused simulation by exactly one step. */
