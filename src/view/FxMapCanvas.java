@@ -8,6 +8,9 @@ import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.WritableImage;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.paint.Color;
@@ -20,6 +23,7 @@ import javafx.scene.transform.Affine;
 import javafx.scene.transform.Transform;
 import javafx.util.Duration;
 import model.EdgeWrapper;
+import model.MapGeometry;
 import model.MapShape;
 import model.TrafficLightWrapper;
 import model.VehicleWrapper;
@@ -88,6 +92,8 @@ public class FxMapCanvas extends Canvas {
     private Consumer<VehicleWrapper> onVehicleClicked = car -> {};
     private Map<String, EdgeWrapper> laneById = Map.of();
     private boolean showCongestion;
+    private final ContextMenu roadMenu = new ContextMenu();
+    private static final Color COLOR_CLOSED = Color.web("#ef4444");
     private Map<String, List<EdgeWrapper>> lanesByEdge = Map.of();
     private static final Color[] CONGESTION_COLORS = {
             Color.web("#facc15", 0.55), Color.web("#f97316", 0.65), Color.web("#ef4444", 0.75)};
@@ -121,6 +127,7 @@ public class FxMapCanvas extends Canvas {
             lastMouseY = e.getY();
         });
         setOnMouseClicked(e -> handleMouseClick(e));
+        setOnContextMenuRequested(this::showRoadMenu);
 
         setOnMouseDragged(e -> {
             double dx = e.getX() - lastMouseX;
@@ -232,6 +239,50 @@ public class FxMapCanvas extends Canvas {
         }
     }
 
+    /**
+     * Right click on a road: offers to close it (accident) or to open it again.
+     */
+    private void showRoadMenu(ContextMenuEvent e) {
+        roadMenu.hide();
+        if (controller == null || controller.getMapWidth() == 0) return;
+        double s = getScale();
+        double x = (e.getX() - getWidth() / 2.0) / s + camX;
+        double y = camY - (e.getY() - getHeight() / 2.0) / s;
+        EdgeWrapper lane = nearestLane(x, y, Math.max(4.0, 8.0 / s));
+        if (lane == null) return;
+        String edge = lane.getId().substring(0, lane.getId().lastIndexOf('_'));
+        String street = controller.getStreetName(edge);
+        String label = street.isEmpty() ? edge : street + "  (" + edge + ")";
+
+        MenuItem item;
+        if (controller.isRoadClosed(edge)) {
+            item = new MenuItem("Reopen road: " + label);
+            item.setOnAction(a -> controller.reopenRoad(edge));
+        } else {
+            item = new MenuItem("Close road (accident): " + label);
+            item.setOnAction(a -> controller.closeRoad(edge));
+        }
+        roadMenu.getItems().setAll(item);
+        roadMenu.show(this, e.getScreenX(), e.getScreenY());
+        e.consume();
+    }
+
+    /** The lane (not inside a junction) closest to the point, if it is within maxDistance meters. */
+    private EdgeWrapper nearestLane(double x, double y, double maxDistance) {
+        EdgeWrapper best = null;
+        double bestDistance = maxDistance;
+        for (EdgeWrapper lane : controller.getMapEdges()) {
+            if (lane.getId().startsWith(":") || lane.getId().lastIndexOf('_') <= 0) continue;
+            if (!isVisible(lane, x - maxDistance, x + maxDistance, y - maxDistance, y + maxDistance)) continue;
+            double d = MapGeometry.distanceToPolyline(x, y, lane.getShapePoints()) - lane.getWidth() / 2.0;
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = lane;
+            }
+        }
+        return best;
+    }
+
     @Override
     public boolean isResizable() { return true; }
 
@@ -338,6 +389,11 @@ public class FxMapCanvas extends Canvas {
                     }
                 }
             }
+        }
+
+        // 6. closed roads: red and white stripes like a barrier
+        if (!controller.getClosedRoads().isEmpty()) {
+            drawClosedRoads(gc, s);
         }
 
         // 6a. congestion heat map: edges with slow vehicles
@@ -779,6 +835,23 @@ public class FxMapCanvas extends Canvas {
         gc.setLineCap(StrokeLineCap.ROUND);
     }
 
+    private void drawClosedRoads(GraphicsContext gc, double scale) {
+        double dash = Math.max(2.0, 6.0 / scale);
+        for (EdgeWrapper lane : controller.getMapEdges()) {
+            int underscore = lane.getId().lastIndexOf('_');
+            if (underscore <= 0 || !controller.isRoadClosed(lane.getId().substring(0, underscore))) continue;
+            gc.setLineCap(StrokeLineCap.BUTT);
+            gc.setLineDashes((double[]) null);
+            gc.setStroke(Color.WHITE);
+            strokeLane(gc, lane, lane.getWidth() * 0.8, scale);
+            gc.setStroke(COLOR_CLOSED);
+            gc.setLineDashes(dash, dash);
+            strokeLane(gc, lane, lane.getWidth() * 0.8, scale);
+        }
+        gc.setLineDashes((double[]) null);
+        gc.setLineCap(StrokeLineCap.ROUND);
+    }
+
     /** Legend of the heat map in the lower right corner. */
     private void drawCongestionLegend(GraphicsContext gc, double w, double h) {
         String[] labels = {"1-2", "3-5", "6+"};
@@ -834,6 +907,7 @@ public class FxMapCanvas extends Canvas {
                 "Vehicles shown   " + shownCars,
                 "Lanes / signals  " + lanes + " / " + trafficLights,
                 "Filter           " + controller.getActiveFilter(),
+                "Closed roads     " + controller.getClosedRoads().size(),
         };
         gc.setFont(Font.font("Consolas", 12));
         double boxW = 230;
