@@ -1,10 +1,13 @@
 package view;
 
 import controller.SimulationController;
+import javafx.animation.PauseTransition;
 import javafx.geometry.VPos;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Alert;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.paint.Color;
@@ -14,6 +17,8 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 import javafx.scene.transform.Affine;
+import javafx.scene.transform.Transform;
+import javafx.util.Duration;
 import model.EdgeWrapper;
 import model.MapShape;
 import model.TrafficLightWrapper;
@@ -30,6 +35,9 @@ import java.util.Map;
  * buildings), road edges, junction areas, lanes, lane markings, stop lines of the traffic lights,
  * vehicles and finally the overlay with the counters and a scale bar.
  * Each layer is finished before the next starts, so lanes never cover each other's borders.
+ * <p>
+ * Layers 1-5 do not change while the simulation runs. They are rendered into an image once
+ * (see {@link #drawStaticLayer}) and every frame only draws that image plus stop lines, vehicles and overlay.
  */
 public class FxMapCanvas extends Canvas {
 
@@ -66,8 +74,22 @@ public class FxMapCanvas extends Canvas {
     private boolean firstLoad = true;
     private double lastMouseX, lastMouseY;
 
+    // cached image of the static map layers and the view it was rendered for
+    private static final double LAYER_MARGIN = 0.35;        // extra area on each side, as a share of the view
+    private static final double MAX_LAYER_PIXELS = 4096;    // common maximum texture size of the graphics pipeline
+    private Canvas layerCanvas;
+    private WritableImage staticLayer;
+    private double layerCamX, layerCamY, layerZoom, layerViewW, layerViewH, layerMarginX, layerMarginY;
+    private int layerContent;
+    private final PauseTransition rerenderAfterZoom = new PauseTransition(Duration.millis(150));
+
     public FxMapCanvas(SimulationController controller) {
         this.controller = controller;
+
+        rerenderAfterZoom.setOnFinished(e -> {
+            staticLayer = null;
+            draw();
+        });
 
         widthProperty().addListener(evt -> draw());
         heightProperty().addListener(evt -> draw());
@@ -94,6 +116,7 @@ public class FxMapCanvas extends Canvas {
     /** Centers the whole map in the view again (used by the "Fit map" button). */
     public void fitToMap() {
         firstLoad = true;
+        staticLayer = null;
         draw();
     }
 
@@ -216,9 +239,13 @@ public class FxMapCanvas extends Canvas {
             double scaleY = h / mapHeight;
             zoom = (Math.min(scaleX, scaleY)) * 0.9 / 5.0;
             firstLoad = false;
+            staticLayer = null;
         }
 
         double s = getScale();
+
+        // 1.-5. the parts of the map that do not move come from the cached image
+        drawStaticLayer(gc, w, h, s);
 
         double margin = 50.0;
         double minVisibleX = camX - (w / s) / 2.0 - margin;
@@ -233,6 +260,141 @@ public class FxMapCanvas extends Canvas {
         t.appendScale(s, -s);
         t.appendTranslation(-camX, -camY);
         gc.setTransform(t);
+        gc.setLineCap(StrokeLineCap.ROUND);
+        gc.setLineJoin(StrokeLineJoin.ROUND);
+
+        List<EdgeWrapper> edges = controller.getMapEdges();
+
+        // 6. stop lines of the traffic lights, colored by their current signal
+        Map<String, TrafficLightWrapper> lights = controller.getTrafficLights();
+        if (lights != null) {
+            for (TrafficLightWrapper tls : lights.values()) {
+                for (TrafficLightWrapper.SignalPoint signal : tls.getSignalPoints()) {
+                    if (signal.x >= minVisibleX && signal.x <= maxVisibleX &&
+                            signal.y >= minVisibleY && signal.y <= maxVisibleY) {
+                        drawSignal(gc, signal, s);
+                    }
+                }
+            }
+        }
+
+        // 7. vehicles
+        Map<String, VehicleWrapper> vehicles = controller.getActiveVehicles();
+        int shownCars = 0;
+
+        if (vehicles != null) {
+            for (VehicleWrapper car : vehicles.values()) {
+                if (car.getX() >= minVisibleX && car.getX() <= maxVisibleX &&
+                        car.getY() >= minVisibleY && car.getY() <= maxVisibleY) {
+
+                    if (controller.matchesFilter(car)) {
+                        drawVehicle(gc, car, s);
+                        shownCars++;
+                    }
+                }
+            }
+        }
+
+        gc.restore();
+
+        // 8. overlay
+        drawOverlay(gc, shownCars, edges.size(), lights == null ? 0 : lights.size());
+        drawScaleBar(gc, s, h);
+    }
+
+    /**
+     * Draws the static part of the map (layers 1-5) from the cached image, rendering it first if needed.
+     * The image covers the view plus a margin on every side, so moving the map only shifts the image.
+     * It is rendered again when the window size or the zoom changes, when the view leaves the margin,
+     * or when the map data changed. While zooming, the old image is shown scaled until the zoom settles.
+     */
+    private void drawStaticLayer(GraphicsContext gc, double w, double h, double s) {
+        int content = contentKey();
+        if (staticLayer != null && layerContent == content && layerViewW == w && layerViewH == h) {
+            double shiftX = (layerCamX - camX) * s;
+            double shiftY = (camY - layerCamY) * s;
+            boolean inside = Math.abs(shiftX) <= layerMarginX && Math.abs(shiftY) <= layerMarginY;
+            if (layerZoom != zoom) {
+                // zooming: show the old image scaled for a moment, render the new one when scrolling stops
+                paintLayer(gc, w, h, s);
+                rerenderAfterZoom.playFromStart();
+                return;
+            }
+            if (inside) {
+                paintLayer(gc, w, h, s);
+                return;
+            }
+        }
+        renderStaticLayer(w, h, s, content);
+        paintLayer(gc, w, h, s);
+    }
+
+    /** Puts the cached image at the place (and size) where its map area currently is on screen. */
+    private void paintLayer(GraphicsContext gc, double w, double h, double s) {
+        double ratio = s / (5.0 * layerZoom);
+        double layerW = layerViewW + 2 * layerMarginX;
+        double layerH = layerViewH + 2 * layerMarginY;
+        double centerX = w / 2.0 + (layerCamX - camX) * s;
+        double centerY = h / 2.0 - (layerCamY - camY) * s;
+        gc.drawImage(staticLayer, centerX - layerW * ratio / 2.0, centerY - layerH * ratio / 2.0,
+                layerW * ratio, layerH * ratio);
+    }
+
+    private void renderStaticLayer(double w, double h, double s, int content) {
+        double pixelScale = getScene() != null && getScene().getWindow() != null
+                ? getScene().getWindow().getOutputScaleX() : 1.0;
+        // margin around the view; limited so the image stays below the usual maximum texture size
+        double maxSide = MAX_LAYER_PIXELS / pixelScale;
+        layerMarginX = Math.max(0, Math.min(w * LAYER_MARGIN, (maxSide - w) / 2.0));
+        layerMarginY = Math.max(0, Math.min(h * LAYER_MARGIN, (maxSide - h) / 2.0));
+        double layerW = w + 2 * layerMarginX;
+        double layerH = h + 2 * layerMarginY;
+
+        if (layerCanvas == null || layerCanvas.getWidth() != layerW || layerCanvas.getHeight() != layerH) {
+            layerCanvas = new Canvas(layerW, layerH);
+        }
+        GraphicsContext g = layerCanvas.getGraphicsContext2D();
+        g.setTransform(new Affine());
+        g.setFill(COLOR_BACKGROUND);
+        g.fillRect(0, 0, layerW, layerH);
+
+        Affine t = new Affine();
+        t.appendTranslation(layerW / 2.0, layerH / 2.0);
+        t.appendScale(s, -s);
+        t.appendTranslation(-camX, -camY);
+        g.setTransform(t);
+        drawMapLayers(g, s,
+                camX - (layerW / s) / 2.0, camX + (layerW / s) / 2.0,
+                camY - (layerH / s) / 2.0, camY + (layerH / s) / 2.0);
+
+        SnapshotParameters params = new SnapshotParameters();
+        params.setFill(COLOR_BACKGROUND);
+        params.setTransform(Transform.scale(pixelScale, pixelScale));
+        int imageW = (int) Math.ceil(layerW * pixelScale);
+        int imageH = (int) Math.ceil(layerH * pixelScale);
+        WritableImage target = staticLayer != null && staticLayer.getWidth() == imageW && staticLayer.getHeight() == imageH
+                ? staticLayer : new WritableImage(imageW, imageH);
+        staticLayer = layerCanvas.snapshot(params, target);
+
+        layerCamX = camX;
+        layerCamY = camY;
+        layerZoom = zoom;
+        layerViewW = w;
+        layerViewH = h;
+        layerContent = content;
+    }
+
+    /** Changes when map data is loaded, so the cached image is rendered again. */
+    private int contentKey() {
+        return 31 * 31 * controller.getMapEdges().size() + 31 * controller.getJunctionShapes().size()
+                + controller.getPolygons().size();
+    }
+
+    /**
+     * Layers 1-5: polygons, road edges, junction areas, lanes and lane markings.
+     */
+    private void drawMapLayers(GraphicsContext gc, double s,
+                               double minVisibleX, double maxVisibleX, double minVisibleY, double maxVisibleY) {
         gc.setLineCap(StrokeLineCap.ROUND);
         gc.setLineJoin(StrokeLineJoin.ROUND);
 
@@ -281,42 +443,6 @@ public class FxMapCanvas extends Canvas {
             gc.setLineDashes((double[]) null);
             gc.setLineCap(StrokeLineCap.ROUND);
         }
-
-        // 6. stop lines of the traffic lights, colored by their current signal
-        Map<String, TrafficLightWrapper> lights = controller.getTrafficLights();
-        if (lights != null) {
-            for (TrafficLightWrapper tls : lights.values()) {
-                for (TrafficLightWrapper.SignalPoint signal : tls.getSignalPoints()) {
-                    if (signal.x >= minVisibleX && signal.x <= maxVisibleX &&
-                            signal.y >= minVisibleY && signal.y <= maxVisibleY) {
-                        drawSignal(gc, signal, s);
-                    }
-                }
-            }
-        }
-
-        // 7. vehicles
-        Map<String, VehicleWrapper> vehicles = controller.getActiveVehicles();
-        int shownCars = 0;
-
-        if (vehicles != null) {
-            for (VehicleWrapper car : vehicles.values()) {
-                if (car.getX() >= minVisibleX && car.getX() <= maxVisibleX &&
-                        car.getY() >= minVisibleY && car.getY() <= maxVisibleY) {
-
-                    if (controller.matchesFilter(car)) {
-                        drawVehicle(gc, car, s);
-                        shownCars++;
-                    }
-                }
-            }
-        }
-
-        gc.restore();
-
-        // 8. overlay
-        drawOverlay(gc, shownCars, edges.size(), lights == null ? 0 : lights.size());
-        drawScaleBar(gc, s, h);
     }
 
     private void drawEmptyState(GraphicsContext gc, double w, double h) {
