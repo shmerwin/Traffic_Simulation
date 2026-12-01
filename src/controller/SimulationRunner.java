@@ -27,6 +27,7 @@ public class SimulationRunner {
     private final Object traciLock;
 
     private volatile TraciConnection conn;
+    private Thread simThread;
 
     // simulation state (volatile for visibility across threads)
     private volatile boolean isRunning = false;
@@ -64,7 +65,7 @@ public class SimulationRunner {
      * @param guiRefresh called at most every 33 ms after a step, outside the lock
      */
     public void startLoop(StepHandler handler, Runnable guiRefresh) {
-        Thread simThread = new Thread(() -> runLoop(handler, guiRefresh), "Sim-Thread");
+        simThread = new Thread(() -> runLoop(handler, guiRefresh), "Sim-Thread");
         simThread.start();
     }
 
@@ -103,6 +104,7 @@ public class SimulationRunner {
     public void step(StepHandler handler) throws Exception {
         // Critical Section: Exclusive access to TraCI
         synchronized (traciLock) {
+            if (!isRunning) return; // stopped while waiting for the lock
             conn.do_timestep();
             currentStep++;
             handler.afterStep(conn, currentStep);
@@ -118,6 +120,22 @@ public class SimulationRunner {
         } catch (Exception e) {
             log.log(Level.SEVERE, "Error closing connection.", e);
         }
+    }
+
+    /**
+     * Stops the simulation, waits for the loop thread to end and forgets the connection,
+     * so {@link #connect} can start a new one (e.g. with another map).
+     */
+    public void shutdown() throws InterruptedException {
+        synchronized (traciLock) {
+            stop();
+        }
+        Thread thread = simThread;
+        if (thread != null && thread != Thread.currentThread()) thread.join(5000);
+        simThread = null;
+        conn = null;
+        isPaused = true;
+        currentStep = 0;
     }
 
     public void pause() { isPaused = true; }

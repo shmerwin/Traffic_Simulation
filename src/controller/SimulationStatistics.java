@@ -166,6 +166,16 @@ public class SimulationStatistics {
         return count;
     }
 
+    /** Forgets all values, e.g. when another map is loaded. */
+    public void clear() {
+        speedHistory.clear();
+        synchronized (waitingHistory) { waitingHistory.clear(); }
+        synchronized (throughputHistory) { throughputHistory.clear(); }
+        arrivalsLastMinute.clear();
+        arrivalsInWindow = 0;
+        currentAvgSpeed = 0.0;
+    }
+
     public double getCurrentAvgSpeed() { return currentAvgSpeed; }
     public List<Double> getSpeedHistory() { return new ArrayList<>(speedHistory); }
     public List<Integer> getWaitingHistory() { synchronized (waitingHistory) { return new ArrayList<>(waitingHistory); } }

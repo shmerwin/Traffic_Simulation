@@ -149,4 +149,34 @@ class SimulationControllerTest {
         assertEquals(before + 1, fake.queryCount(NetworkLoader.streetNameQuery("a")));
         assertEquals("", controller.getStreetName(":J1_0"), "lanes inside junctions have no street");
     }
+
+    @Test
+    void loadingAnotherScenarioClosesTheOldOneAndStartsTheNewOneOnPlay() throws Exception {
+        java.util.List<String> opened = new java.util.ArrayList<>();
+        SimulationController switching = new SimulationController("sumo", "first.sumocfg", (sumo, config) -> {
+            opened.add(config);
+            return fake;
+        });
+        switching.startConnection();
+        assertEquals(3, switching.getRouteList().size());
+
+        switching.loadScenario("second.sumocfg");
+
+        assertTrue(fake.isClosed());
+        assertEquals("second.sumocfg", switching.getConfigFile());
+        assertEquals(java.util.List.of("Random Route"), switching.getRouteList(), "old map data is gone");
+        assertEquals(0, switching.getMapWidth());
+        assertTrue(switching.isPaused());
+
+        switching.startConnection();
+        assertEquals(java.util.List.of("first.sumocfg", "second.sumocfg"), opened);
+        switching.stop();
+    }
+
+    @Test
+    void knownScenariosExist() {
+        for (String file : SimulationController.SCENARIOS.values()) {
+            assertTrue(new java.io.File(file).isFile(), file);
+        }
+    }
 }

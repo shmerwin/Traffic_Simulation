@@ -52,6 +52,11 @@ public class RoadClosures {
         log.info("Reopened road " + edgeId);
     }
 
+    /** Forgets all closures (the connection they belonged to is gone). */
+    public void clear() {
+        closed.clear();
+    }
+
     public boolean isClosed(String edgeId) {
         return closed.containsKey(edgeId);
     }

@@ -39,6 +39,16 @@ public class RoadNetwork {
     public List<MapShape> getJunctionShapes() { return junctionShapes; }
     public List<MapShape> getPolygons() { return polygons; }
 
+    /** Removes all map data, e.g. before another map is loaded. */
+    void clear() {
+        mapEdges.clear();
+        drivableEdges.clear();
+        trafficLights.clear();
+        junctionShapes.clear();
+        polygons.clear();
+        setBounds(0, 0, 0, 0);
+    }
+
     public double getMapWidth() { return mapMaxX - mapMinX; }
     public double getMapHeight() { return mapMaxY - mapMinY; }
     public double getMapMaxX() { return mapMaxX; }

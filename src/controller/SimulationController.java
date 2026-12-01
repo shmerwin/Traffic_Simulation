@@ -61,7 +61,7 @@ public class SimulationController {
 
     // Simulation configuration
     private final String sumo;
-    private final String config;
+    private volatile String config;
 
     private volatile boolean isAutoMode = true;
 
@@ -372,6 +372,41 @@ public class SimulationController {
                 log.log(Level.WARNING, "Could not " + (close ? "close" : "reopen") + " road " + edgeId, e);
             }
         }
+        if (view != null) Platform.runLater(view::refresh);
+    }
+
+    /** Maps that come with the project: name shown in the GUI -> SUMO configuration. */
+    public static final Map<String, String> SCENARIOS = scenarios();
+
+    private static Map<String, String> scenarios() {
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        m.put("Frankfurt (city)", "sumofiles/frankfurt/frankfurt_city.sumocfg");
+        m.put("Offenbach", "sumofiles/offenbach/offenbach.sumocfg");
+        m.put("Langen", "sumofiles/langen/langen.sumocfg");
+        m.put("Single intersection", "sumofiles/intersection/intersection.sumocfg");
+        return java.util.Collections.unmodifiableMap(m);
+    }
+
+    /**
+     * Stops the running simulation (if any), forgets all data of the current map and remembers the new
+     * configuration. The new map is loaded with the next "Play".
+     */
+    public void loadScenario(String configFile) throws InterruptedException {
+        runner.shutdown();
+        synchronized (traciLock) {
+            network.clear();
+            activeVehicles.clear();
+            statistics.clear();
+            streetNames.clear();
+            roadClosures.clear();
+            // the chosen signal mode is applied again to the new map
+            requestedSignalMode = signalMode.equals("adaptive") ? null : signalMode;
+            signalMode = "adaptive";
+            strategy = null;
+            spawner = null;
+            config = configFile;
+        }
+        log.info("Scenario changed to " + configFile);
         if (view != null) Platform.runLater(view::refresh);
     }
 
