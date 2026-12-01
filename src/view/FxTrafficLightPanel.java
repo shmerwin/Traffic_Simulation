@@ -12,7 +12,8 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.control.OverrunStyle;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -40,7 +41,7 @@ public class FxTrafficLightPanel extends VBox {
     private final TitledPane listPane = new TitledPane();
     private Label nameLabel;
     private Label idLabel;
-    private HBox signalBox;
+    private FlowPane signalBox;
     private Label phaseLabel;
     private Label waitingLabel;
     private Button nextPhaseButton;
@@ -60,6 +61,9 @@ public class FxTrafficLightPanel extends VBox {
         searchField.textProperty().addListener((obs, old, text) -> applyFilter(text));
         list.setPlaceholder(new Label("Press Play to load the traffic lights"));
         list.setPrefHeight(260);
+        // the list must not grow with long ids (e.g. joined junctions), entries are shortened instead
+        list.setMinWidth(0);
+        list.setPrefWidth(0);
         list.setCellFactory(view -> new LightCell());
         list.getSelectionModel().selectedItemProperty().addListener((obs, old, tls) -> {
             shownState = "";
@@ -78,8 +82,10 @@ public class FxTrafficLightPanel extends VBox {
         nameLabel.setWrapText(true);
         idLabel = new Label("Click a stop line on the map or pick one from the list.");
         idLabel.getStyleClass().add("hint");
-        idLabel.setWrapText(true);
-        signalBox = new HBox(3);
+        idLabel.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
+        idLabel.setMinWidth(0);
+        // traffic lights with many signals wrap into several rows
+        signalBox = new FlowPane(3, 3);
         phaseLabel = new Label();
         waitingLabel = new Label();
         VBox statusBox = new VBox(6, nameLabel, idLabel, signalBox, phaseLabel, waitingLabel);
@@ -240,6 +246,11 @@ public class FxTrafficLightPanel extends VBox {
 
         LightCell() {
             id.getStyleClass().add("list-secondary");
+            name.setTextOverrun(OverrunStyle.ELLIPSIS);
+            id.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
+            name.setMinWidth(0);
+            id.setMinWidth(0);
+            setPrefWidth(0);
         }
 
         @Override

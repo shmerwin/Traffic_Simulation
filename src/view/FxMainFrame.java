@@ -79,6 +79,8 @@ public class FxMainFrame {
         infoTabs = new TabPane();
         infoTabs.getStyleClass().add("side-tabs");
         infoTabs.setPrefWidth(340);
+        infoTabs.setMinWidth(340);
+        infoTabs.setMaxWidth(340);
 
         // Create and add Vehicle Tab
         vehiclePanel = new FxVehiclePanel(controller);
