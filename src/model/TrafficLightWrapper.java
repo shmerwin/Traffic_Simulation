@@ -31,6 +31,7 @@ public class TrafficLightWrapper {
     private String currentState = "";
     private int currentPhase = 0;
     private int numPhases = 0;
+    private boolean logicReloaded = false;
 
     private final List<String> controlledLanes = new ArrayList<>();
     private long lastSwitchTime = 0;
@@ -161,7 +162,10 @@ public class TrafficLightWrapper {
      * Falls back to phase 0 if the total phase count is unknown.
      */
     public void nextPhase() {
-        if (numPhases <= 0) {
+        // the program is read again once; some programs cannot be decoded by TraaS and would otherwise
+        // be queried (and logged) again on every call without a different result
+        if (numPhases <= 0 && !logicReloaded) {
+            logicReloaded = true;
             Logic();
         }
         if (numPhases <= 0) {
