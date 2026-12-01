@@ -19,6 +19,7 @@ public class FxStatusBar extends HBox {
     private final Label step = new Label();
     private final Label vehicles = new Label();
     private final Label speed = new Label();
+    private final Label signals = new Label();
     private final Label scenario = new Label();
 
     public FxStatusBar(SimulationController controller, String scenarioName) {
@@ -26,14 +27,14 @@ public class FxStatusBar extends HBox {
         getStyleClass().add("status-bar");
         setAlignment(Pos.CENTER_LEFT);
 
-        for (Label label : new Label[]{state, step, vehicles, speed, scenario}) {
+        for (Label label : new Label[]{state, step, vehicles, speed, signals, scenario}) {
             label.getStyleClass().add("status-label");
         }
         scenario.setText(scenarioName);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        getChildren().addAll(state, step, vehicles, speed, spacer, scenario);
+        getChildren().addAll(state, step, vehicles, speed, signals, spacer, scenario);
         update();
     }
 
@@ -52,5 +53,6 @@ public class FxStatusBar extends HBox {
         step.setText("Step " + controller.getCurrentStep());
         vehicles.setText("Vehicles " + controller.getActiveVehicles().size());
         speed.setText(String.format(Locale.US, "Avg speed %.1f km/h", controller.getCurrentAvgSpeed()));
+        signals.setText("Signals " + FxControlPanel.signalModeName(controller.getSignalMode()));
     }
 }

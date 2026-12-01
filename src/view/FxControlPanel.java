@@ -5,8 +5,10 @@ import controller.SimulationException;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
+import javafx.util.StringConverter;
 import javafx.scene.control.Slider;
 import javafx.geometry.Orientation;
 import javafx.scene.layout.HBox;
@@ -100,13 +102,36 @@ public class FxControlPanel extends HBox {
             }
         });
 
+        // traffic light control, can be changed while the simulation runs
+        Label signalLabel = new Label("Signals");
+        signalLabel.getStyleClass().add("toolbar-label");
+        ComboBox<String> signalMode = new ComboBox<>();
+        signalMode.getItems().addAll(SimulationController.SIGNAL_MODES);
+        signalMode.setValue(controller.getSignalMode());
+        signalMode.setConverter(new StringConverter<>() {
+            @Override public String toString(String mode) { return signalModeName(mode); }
+            @Override public String fromString(String text) { return text; }
+        });
+        signalMode.setOnAction(e -> controller.setSignalMode(signalMode.getValue()));
+
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         // Add all control components (children) to our HBox so they are displayed
         getChildren().addAll(titleBox, separator(), playButton, pauseButton, separator(),
-                speedLabel, speedSlider, speedValue, separator(), fitButton,
+                speedLabel, speedSlider, speedValue, separator(), signalLabel, signalMode, separator(), fitButton,
                 spacer, exportCsvButton, exportPdfButton);
+    }
+
+    /** Name of a signal mode as shown in the GUI. */
+    public static String signalModeName(String mode) {
+        return switch (mode) {
+            case "adaptive" -> "Adaptive";
+            case "fixed" -> "Fixed time";
+            case "actuated" -> "Actuated";
+            case "rl" -> "Q-learning (RL)";
+            default -> mode;
+        };
     }
 
     /** Action of the "Fit map" button. */
