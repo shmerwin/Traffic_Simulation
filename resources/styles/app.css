@@ -1,0 +1,251 @@
+/*
+ * Dark theme for the traffic simulation, built on JavaFX's default "Modena" stylesheet:
+ * Modena derives most colors from -fx-base / -fx-background, so changing those switches
+ * buttons, tabs, lists and text to a dark look. The rest styles single components.
+ */
+
+.root {
+    -fx-base: #2a2f37;
+    -fx-background: #1e2228;
+    -fx-control-inner-background: #23282f;
+    -fx-control-inner-background-alt: #262b33;
+    -fx-accent: #3b82f6;
+    -fx-default-button: #3b82f6;
+    -fx-focus-color: #3b82f6;
+    -fx-faint-focus-color: #3b82f622;
+    -fx-selection-bar: #2f5fae;
+    -fx-selection-bar-non-focused: #2c3440;
+    -fx-font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+    -fx-font-size: 13px;
+
+    -app-panel: #161a1f;
+    -app-border: #2c323b;
+    -app-text: #e5e7eb;
+    -app-muted: #9ca3af;
+}
+
+/* ---------- toolbar ---------- */
+
+.toolbar {
+    -fx-background-color: -app-panel;
+    -fx-border-color: -app-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 8 14 8 14;
+    -fx-spacing: 8;
+}
+
+.app-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-text;
+}
+
+.app-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: -app-muted;
+}
+
+.toolbar .separator:vertical .line {
+    -fx-border-color: -app-border;
+}
+
+.toolbar-label {
+    -fx-text-fill: -app-muted;
+}
+
+.speed-value {
+    -fx-text-fill: -app-text;
+    -fx-font-weight: bold;
+    -fx-min-width: 28px;
+}
+
+.button {
+    -fx-background-radius: 6;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+
+.button.primary {
+    -fx-base: #2563eb;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.button.danger {
+    -fx-text-fill: #f87171;
+    -fx-font-weight: bold;
+}
+
+.slider .track {
+    -fx-background-color: #3a414b;
+    -fx-background-radius: 3;
+}
+
+.slider .thumb {
+    -fx-background-color: #3b82f6;
+    -fx-background-radius: 8;
+}
+
+.slider .axis {
+    -fx-tick-label-fill: -app-muted;
+}
+
+/* ---------- side panel ---------- */
+
+.side-tabs {
+    -fx-border-color: -app-border;
+    -fx-border-width: 0 0 0 1;
+}
+
+.side-tabs > .tab-header-area > .tab-header-background {
+    -fx-background-color: -app-panel;
+}
+
+.side-tabs > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: transparent;
+    -fx-padding: 6 12 6 12;
+}
+
+.side-tabs > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: transparent;
+    -fx-border-color: #3b82f6;
+    -fx-border-width: 0 0 2 0;
+}
+
+.side-tabs > .tab-header-area > .headers-region > .tab .tab-label {
+    -fx-text-fill: -app-muted;
+}
+
+.side-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label {
+    -fx-text-fill: -app-text;
+}
+
+.titled-pane > .title {
+    -fx-background-color: -app-panel;
+    -fx-background-radius: 6 6 0 0;
+}
+
+.titled-pane > .title > .text {
+    -fx-fill: -app-text;
+    -fx-font-weight: bold;
+}
+
+.titled-pane > .content {
+    -fx-background-color: #1a1e24;
+    -fx-border-color: -app-border;
+}
+
+.hint {
+    -fx-text-fill: -app-muted;
+    -fx-text-alignment: center;
+}
+
+/* ---------- charts ---------- */
+
+.chart {
+    -fx-padding: 4 4 0 0;
+}
+
+.chart-title {
+    -fx-text-fill: -app-text;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.chart-plot-background {
+    -fx-background-color: transparent;
+}
+
+.chart-vertical-grid-lines {
+    -fx-stroke: transparent;
+}
+
+.chart-horizontal-grid-lines {
+    -fx-stroke: #2f353e;
+}
+
+.chart-alternative-row-fill {
+    -fx-fill: transparent;
+}
+
+.axis {
+    -fx-tick-label-fill: -app-muted;
+    -fx-tick-label-font-size: 11px;
+}
+
+.axis-label {
+    -fx-text-fill: -app-muted;
+}
+
+.axis:left, .axis:bottom {
+    -fx-border-color: transparent transparent #3a414b transparent;
+}
+
+.chart-series-line {
+    -fx-stroke: #3b82f6;
+    -fx-stroke-width: 2px;
+}
+
+.default-color0.chart-bar {
+    -fx-bar-fill: #3b82f6;
+    -fx-background-radius: 3 3 0 0;
+}
+
+.stat-value {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-text;
+}
+
+.stat-caption {
+    -fx-font-size: 11px;
+    -fx-text-fill: -app-muted;
+}
+
+.stat-tile {
+    -fx-background-color: #23282f;
+    -fx-background-radius: 8;
+    -fx-padding: 8 12 8 12;
+}
+
+/* ---------- status bar ---------- */
+
+.status-bar {
+    -fx-background-color: -app-panel;
+    -fx-border-color: -app-border;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 4 14 4 14;
+    -fx-spacing: 18;
+}
+
+.status-label {
+    -fx-text-fill: -app-muted;
+    -fx-font-size: 12px;
+}
+
+.status-running {
+    -fx-text-fill: #22c55e;
+}
+
+.status-paused {
+    -fx-text-fill: #facc15;
+}
+
+.status-idle {
+    -fx-text-fill: -app-muted;
+}
+
+/* ---------- dialogs ---------- */
+
+.dialog-pane {
+    -fx-background-color: #1e2228;
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: -app-panel;
+}
+
+.dialog-pane > .header-panel .label {
+    -fx-text-fill: -app-text;
+    -fx-font-weight: bold;
+}

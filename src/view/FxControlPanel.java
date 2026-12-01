@@ -6,8 +6,13 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
+import javafx.geometry.Orientation;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
 import javafx.stage.FileChooser;
@@ -28,25 +33,42 @@ public class FxControlPanel extends HBox {
     private Slider speedSlider;
     private SimulationController controller;
 
+    private Button fitButton;
+    private Runnable onFitMap = () -> {};
+
     public FxControlPanel(SimulationController controller) {
         this.controller = controller;
 
-        setPadding(new Insets(10));
-        setSpacing(10);
+        getStyleClass().add("toolbar");
         setAlignment(Pos.CENTER_LEFT);
 
-        playButton = new Button("Play");
-        pauseButton = new Button("Pause");
+        // title
+        Label title = new Label("Traffic Simulation");
+        title.getStyleClass().add("app-title");
+        Label subtitle = new Label("SUMO · TraCI");
+        subtitle.getStyleClass().add("app-subtitle");
+        VBox titleBox = new VBox(0, title, subtitle);
+        titleBox.setPadding(new Insets(0, 12, 0, 0));
+
+        playButton = new Button("▶  Play");
+        playButton.getStyleClass().add("primary");
+        pauseButton = new Button("⏸  Pause");
         exportCsvButton = new Button("Export CSV");
         exportPdfButton = new Button("Export PDF");
+        fitButton = new Button("Fit map");
 
         // slider from 1 to 10 for speed multiplier
         speedSlider = new Slider(1, 10, 1);
-        speedSlider.setShowTickLabels(true);
         speedSlider.setShowTickMarks(true);
         speedSlider.setMajorTickUnit(1);
+        speedSlider.setMinorTickCount(0);
+        speedSlider.setSnapToTicks(true);
         speedSlider.setBlockIncrement(1);
         speedSlider.setPrefWidth(150);
+        Label speedLabel = new Label("Speed");
+        speedLabel.getStyleClass().add("toolbar-label");
+        Label speedValue = new Label("1×");
+        speedValue.getStyleClass().add("speed-value");
 
         /**
          * Actions which are executed when the buttons are clicked via lambda expressions
@@ -56,10 +78,12 @@ public class FxControlPanel extends HBox {
             try {
                 controller.play();
             } catch (SimulationException ex) {
-                throw new RuntimeException(ex);
+                showAlert(Alert.AlertType.ERROR, "SUMO could not be started",
+                        ex.getMessage() + "\nIs SUMO installed and on the PATH?");
             }
         });
         pauseButton.setOnAction(e -> controller.pause());
+        fitButton.setOnAction(e -> onFitMap.run());
 
         exportCsvButton.setOnAction(e -> exportCsv());
         exportPdfButton.setOnAction(e -> exportPdf());
@@ -70,13 +94,30 @@ public class FxControlPanel extends HBox {
          * Removed 'isValueChanging' check to ensure updates are always sent.
          */
         speedSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
+            speedValue.setText(newVal.intValue() + "×");
             if (controller != null) {
                 controller.setSpeedMultiplier(newVal.intValue());
             }
         });
 
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
         // Add all control components (children) to our HBox so they are displayed
-        getChildren().addAll(playButton, pauseButton, exportCsvButton, exportPdfButton, new Label("Speed:"), speedSlider);
+        getChildren().addAll(titleBox, separator(), playButton, pauseButton, separator(),
+                speedLabel, speedSlider, speedValue, separator(), fitButton,
+                spacer, exportCsvButton, exportPdfButton);
+    }
+
+    /** Action of the "Fit map" button. */
+    public void setOnFitMap(Runnable onFitMap) {
+        this.onFitMap = onFitMap;
+    }
+
+    private static Separator separator() {
+        Separator separator = new Separator(Orientation.VERTICAL);
+        separator.setPadding(new Insets(0, 4, 0, 4));
+        return separator;
     }
 
     private void exportCsv() {
@@ -148,7 +189,7 @@ public class FxControlPanel extends HBox {
     }
 
     private void showAlert(Alert.AlertType type, String title, String message) {
-        Alert alert = new Alert(type);
+        Alert alert = Theme.alert(type);
         alert.setTitle(title);
         alert.setHeaderText(null);
         alert.setContentText(message);

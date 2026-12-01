@@ -131,7 +131,7 @@ public class FxMapCanvas extends Canvas {
     }
 
     private void showVehicleInfo(VehicleWrapper car) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = Theme.alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Vehicle Info");
         alert.setHeaderText("Vehicle Details");
 
@@ -148,7 +148,7 @@ public class FxMapCanvas extends Canvas {
     }
 
     private void showTrafficLightInfo(TrafficLightWrapper tls) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = Theme.alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Traffic Light Info");
         alert.setHeaderText("Traffic Light: " + tls.getId());
         alert.setContentText("Phase: " + tls.getCurrentPhase() + "\nWaiting Cars: " + tls.getWaitingVehicleCount());

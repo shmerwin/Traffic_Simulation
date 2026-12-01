@@ -332,6 +332,7 @@ public class SimulationController {
     public List<MapShape> getJunctionShapes() { return network.getJunctionShapes(); }
     public List<MapShape> getPolygons() { return network.getPolygons(); }
     public long getCurrentStep() { return runner.getCurrentStep(); }
+    public String getConfigFile() { return config; }
     public boolean isConnected() { return runner.getConnection() != null && runner.isRunning(); }
     public Map<String, VehicleWrapper> getActiveVehicles() { return activeVehicles; }
     public Map<String, TrafficLightWrapper> getTrafficLights() { return network.getTrafficLights(); }
