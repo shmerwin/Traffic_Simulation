@@ -51,6 +51,9 @@ java -jar target/TrafficSimulation-1.0-SNAPSHOT.jar --batch scenarios/intersecti
 # another table: rl.policy=path/to/qtable.csv
 ```
 
+`python rl/plot_results.py docs/results/comparison.csv --out docs/results` turns a result CSV into the
+comparison table and plot used in the main README, plus the learning curve from `training_log.csv`.
+
 ## Tests
 
 `python -m unittest discover rl` checks the shared constants and helpers on the Python side;
