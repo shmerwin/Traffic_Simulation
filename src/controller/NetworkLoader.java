@@ -5,20 +5,26 @@ import de.tudresden.sumo.cmd.Lane;
 import de.tudresden.sumo.cmd.Polygon;
 import de.tudresden.sumo.cmd.Simulation;
 import de.tudresden.sumo.cmd.Trafficlight;
+import de.tudresden.sumo.config.Constants;
 import de.tudresden.sumo.objects.SumoBoundingBox;
 import de.tudresden.sumo.objects.SumoGeometry;
 import de.tudresden.sumo.objects.SumoPosition2D;
 import de.tudresden.sumo.objects.SumoStringList;
+import de.tudresden.sumo.util.SumoCommand;
 import model.EdgeWrapper;
 import model.MapShape;
 import model.TrafficLightWrapper;
 import traci.TraciConnection;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -55,6 +61,41 @@ public class NetworkLoader {
         // Shapes that are only used for drawing the map
         loadJunctionShapes(network);
         loadPolygons(network);
+    }
+
+    /**
+     * Gives every traffic light a readable name from the streets that lead to it (see {@link TrafficLightNames}).
+     */
+    private void nameTrafficLights(RoadNetwork network) {
+        Map<String, String> streetOfEdge = new HashMap<>();
+        Map<String, List<String>> streetsByLight = new LinkedHashMap<>();
+        for (TrafficLightWrapper tls : network.getTrafficLights().values()) {
+            List<String> streets = new ArrayList<>();
+            for (String lane : tls.getControlledLanes()) {
+                int underscore = lane.lastIndexOf('_');
+                if (lane.startsWith(":") || underscore <= 0) continue;
+                streets.add(streetOfEdge.computeIfAbsent(lane.substring(0, underscore), this::streetName));
+            }
+            streetsByLight.put(tls.getId(), streets);
+        }
+        TrafficLightNames.assign(streetsByLight)
+                .forEach((id, name) -> network.getTrafficLights().get(id).setDisplayName(name));
+    }
+
+    /** The street name of an edge ("name" in the network file), empty if it has none. */
+    private String streetName(String edgeId) {
+        try {
+            Object name = conn.do_job_get(streetNameQuery(edgeId));
+            return name == null ? "" : name.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** TraaS has no command for the street name, so the TraCI query is built directly. */
+    static SumoCommand streetNameQuery(String edgeId) {
+        return new SumoCommand(Constants.CMD_GET_EDGE_VARIABLE, Constants.VAR_NAME, edgeId,
+                Constants.RESPONSE_GET_EDGE_VARIABLE, Constants.TYPE_STRING);
     }
 
     /**
@@ -159,6 +200,8 @@ public class NetworkLoader {
             for (String id : tlsIds) {
                 network.getTrafficLights().put(id, new TrafficLightWrapper(id, conn));
             }
+
+            nameTrafficLights(network);
 
             log.info("Map Init Complete: " + network.getMapEdges().size() + " visual lanes | " + drivableEdges.size() + " spawnable edges.");
 

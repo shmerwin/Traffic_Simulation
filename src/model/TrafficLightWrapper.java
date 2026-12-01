@@ -34,6 +34,7 @@ public class TrafficLightWrapper {
     private boolean logicReloaded = false;
 
     private final List<String> controlledLanes = new ArrayList<>();
+    private String displayName;
     private long lastSwitchTime = 0;
     // time source for lastSwitchTime; wall clock in the GUI, simulation time in batch runs
     private LongSupplier clock = System::currentTimeMillis;
@@ -292,6 +293,17 @@ public class TrafficLightWrapper {
 
 
     public String getId() { return id; }
+
+    /** Readable name built from the street names (see controller.TrafficLightNames), the id if unknown. */
+    public String getDisplayName() { return displayName == null ? id : displayName; }
+    public void setDisplayName(String displayName) { this.displayName = displayName; }
+
+    /** Incoming lanes, one entry per signal (a lane with several directions appears several times). */
+    public List<String> getControlledLanes() { return java.util.Collections.unmodifiableList(controlledLanes); }
+
+    /** Center of all stop lines of this traffic light, used to show it on the map. */
+    public double getCenterX() { return signalPoints.stream().mapToDouble(p -> p.x).average().orElse(0); }
+    public double getCenterY() { return signalPoints.stream().mapToDouble(p -> p.y).average().orElse(0); }
     public String getCurrentState() { return currentState; }
     public int getCurrentPhase() { return currentPhase; }
     public int getNumPhases() { return numPhases; }

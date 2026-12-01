@@ -41,6 +41,8 @@ class NetworkLoaderTest {
                 .fail(Simulation.findRoute("island", "island", "DEFAULT_VEHTYPE", 0.0, 0))
                 .answer(Trafficlight.getIDList(), strings("J1"));
         Fixtures.trafficLight(fake, "J1", List.of("a_0", "b_0"), "Gr", "yr", "rG", "ry");
+        fake.answer(NetworkLoader.streetNameQuery("a"), "Zeil")
+                .answer(NetworkLoader.streetNameQuery("b"), "Hasengasse");
 
         double[][] square = {{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0}};
         fake.answer(Junction.getIDList(), strings("J1", "dead_end"))
@@ -112,5 +114,12 @@ class NetworkLoaderTest {
         assertEquals(List.of("park", "fence", "house"), polygons.stream().map(MapShape::id).toList());
         assertTrue(polygons.get(0).filled(), "closed outline is an area");
         assertFalse(polygons.get(1).filled(), "open outline is a line");
+    }
+
+    @Test
+    void namesTrafficLightsAfterTheirStreets() throws Exception {
+        new NetworkLoader(fake).loadInto(network);
+
+        assertEquals("Zeil / Hasengasse", network.getTrafficLights().get("J1").getDisplayName());
     }
 }
