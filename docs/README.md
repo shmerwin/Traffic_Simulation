@@ -1,8 +1,7 @@
 # docs
 
-Media for the main README.
+Media and results for the main README.
 
-- `screenshot.png` – screenshot of the running application with SUMO connected (TODO)
-- `demo.gif` – optional short demo recording (TODO)
-
-No screenshot is included yet because the application needs a local SUMO installation to show a simulation.
+- `screenshot.png` – the running application (Frankfurt network, statistics tab)
+- `screenshot-overview.png` – the whole Frankfurt network
+- `results/` – strategy comparison: raw runs (CSV), tables (Markdown) and plots, created with `rl/plot_results.py`

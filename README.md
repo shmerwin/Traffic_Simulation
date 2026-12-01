@@ -4,12 +4,10 @@ A Java desktop application for controlling and monitoring the [Eclipse SUMO](htt
 
 **Tech stack:** Java 21 · JavaFX 21 · SUMO / TraCI (TraaS) · Apache PDFBox · Maven
 
-<!--
-  Screenshot / demo placeholder.
-  Add a screenshot or GIF of the running application (with SUMO connected) as
-  docs/screenshot.png (or docs/demo.gif) and replace this comment with:
-  ![Traffic Simulation – Frankfurt network](docs/screenshot.png)
--->
+![Traffic Simulation – Frankfurt network with statistics](docs/screenshot.png)
+
+<sub>Frankfurt am Main with buildings and parks from OpenStreetMap, stop lines in signal colors and live statistics.
+[Overview of the whole network](docs/screenshot-overview.png).</sub>
 
 ## Team
 
@@ -29,6 +27,23 @@ Sherwin Nourinfar authored about two thirds of the commits. Main areas:
 - **Rendering & UI:** performance work on the JavaFX map canvas, statistics and CSV/PDF export with filters, application layout.
 - **Build & tooling:** Maven setup including the bundled TraCI library, packaging, structured file logging and custom exceptions, Javadoc.
 - **Maps:** prepared and tuned the SUMO networks (Frankfurt, Langen, Offenbach), including junction joining for the Frankfurt case study.
+
+## Further development (after the team project)
+
+The team project ended in January 2026. Everything in this section was added afterwards by Sherwin Nourinfar alone,
+as small pull requests on top of the team's code ([#33](https://github.com/shmerwin/Traffic_Simulation/pull/33) to [#41](https://github.com/shmerwin/Traffic_Simulation/pull/41)).
+The team's features and the GUI's behaviour were kept; team code was only changed where a refactoring or a bug fix required it.
+
+| Area | What changed |
+| --- | --- |
+| **Build & CI** | Maven Wrapper (`./mvnw`), JUnit 5, GitHub Actions: build + tests, Python tests, and a short batch run against a real SUMO installation |
+| **Architecture** | `SimulationController` (829 lines) split into `SimulationRunner`, `NetworkLoader`/`RoadNetwork`, `VehicleSpawner`, `AdaptiveTrafficLightLogic`, `SimulationStatistics`/`VehicleFilter` and `ReportExporter`; an interface (`traci.TraciConnection`) in front of TraCI makes everything testable without SUMO |
+| **Tests** | about 70 unit tests with a fake TraCI connection |
+| **Headless batch mode** | reproducible runs from a `.properties` file (map, duration, traffic volume, seed, strategy); key figures as CSV/JSON |
+| **Traffic light strategies** | one interface, four implementations: fixed time, vehicle-actuated, the team's adaptive logic, and a reinforcement learning agent (tabular Q-learning, trained in Python, executed in Java) |
+| **Experiment** | comparison of the four strategies over 10 seeds, see [Strategy comparison](#strategy-comparison) |
+| **Map & GUI** | map drawn in layers with junction areas, buildings, parks and water from OpenStreetMap, lane markings and stop lines in signal colors; dark theme, toolbar, status bar, zoom to cursor, scale bar |
+| **Bug fix** | vehicle colors read from SUMO were wrong (signed bytes), so all vehicles were drawn black |
 
 ## Core features
 
@@ -118,9 +133,10 @@ python rl/plot_results.py docs/results/comparison.csv --out docs/results
 ## Prerequisites
 
 - **JDK 21** or newer (the project is compiled with `maven.compiler.source/target = 21`).
-- **Eclipse SUMO** (1.21.0 or newer recommended; the bundled scenarios were generated with SUMO 1.25.0).
+- **Eclipse SUMO** (1.21.0 or newer recommended; the bundled scenarios were generated with SUMO 1.25.0, tested with 1.28.0).
 - The SUMO `bin` directory must be on your `PATH` – the application starts the `sumo` binary by name.
-- **Maven 3.x** (standalone or the one bundled with your IDE).
+- Maven is **not** required: the Maven Wrapper (`./mvnw`, `mvnw.cmd` on Windows) downloads the right version.
+- Optional, only for training the RL agent and plotting results: **Python 3.10+** with `pip install -r rl/requirements.txt`.
 
 ## Build & run
 
@@ -128,19 +144,44 @@ python rl/plot_results.py docs/results/comparison.csv --out docs/results
 git clone https://github.com/shmerwin/Traffic_Simulation.git
 cd Traffic_Simulation
 
-# Build a self-contained ("shaded") jar including JavaFX and all dependencies
-mvn package
+# Build a self-contained ("shaded") jar including JavaFX and all dependencies, run the tests
+./mvnw package
 
 # Run it from the repository root (the scenario path is relative to it)
 java -jar target/TrafficSimulation-1.0-SNAPSHOT.jar
 ```
 
+A ready-built jar is attached to the [GitHub releases](https://github.com/shmerwin/Traffic_Simulation/releases).
 Alternatively, import the project as a Maven project in your IDE and run `controller.MainLauncher` with the repository root as the working directory.
 
 In the application:
 
 1. Press **Play** to start SUMO and open the TraCI connection.
-2. Use the panels on the right to control traffic lights, spawn vehicles, and view statistics.
+2. Drag to move the map, scroll to zoom (towards the mouse), **Fit map** shows the whole network again.
+3. Use the panels on the right to control traffic lights, spawn vehicles, and view statistics; click a vehicle or a stop line for details.
+
+### Headless batch mode
+
+Runs a scenario without the GUI and writes key figures (waiting time, travel time, throughput, stops, time loss) as CSV or JSON:
+
+```bash
+java -jar target/TrafficSimulation-1.0-SNAPSHOT.jar --batch scenarios/intersection.properties
+# override any key on the command line
+java -jar target/TrafficSimulation-1.0-SNAPSHOT.jar --batch scenarios/intersection.properties seeds=1,2,3 strategies=fixed,rl output=results/test.json
+```
+
+| Key | Meaning |
+| --- | --- |
+| `map` | SUMO configuration (`.sumocfg`) |
+| `duration` | simulated time in seconds |
+| `scale` | traffic volume factor (SUMO `--scale`) |
+| `seeds` | one run per seed |
+| `strategies` | `fixed`, `actuated`, `adaptive`, `rl` – one run per strategy and seed |
+| `output` | `.csv` or `.json` |
+| `sumo`, `rl.policy` | SUMO binary, Q-table for the `rl` strategy |
+
+The figures come from SUMO's trip information: travel time and throughput count arrived vehicles, waiting time and
+stops count every vehicle that entered the network, including the ones still waiting when the run ends.
 
 > **Note on the TraCI dependency:** the TraCI/TraaS client library is not published on Maven Central. It is shipped in the in-project Maven repository under [`repo/`](repo/) and resolved automatically via the `local-repo` entry in `pom.xml` – no manual `mvn install:install-file` step is needed.
 
@@ -148,12 +189,18 @@ In the application:
 
 | Path | Contents |
 | --- | --- |
-| `src/controller/` | Main simulation loop, TraCI connection lifecycle, event handling, report export |
-| `src/model/` | Data wrappers for vehicles, traffic lights, and edges, handling state synchronization |
-| `src/view/` | JavaFX UI components, including the custom map canvas and dashboard panels |
-| `resources/` | UI assets |
-| `sumofiles/` | SUMO scenarios (Frankfurt, Langen, Offenbach): networks, routes, and `.sumocfg` configurations |
+| `src/controller/` | `SimulationController` (entry point for the GUI) and its parts: simulation loop, network loading, vehicle spawning, adaptive traffic lights, statistics, report export |
+| `src/model/` | Data wrappers for vehicles, traffic lights, lanes and map shapes, handling state synchronization |
+| `src/view/` | JavaFX UI components, including the custom map canvas, dashboard panels and the theme |
+| `src/traci/` | Interface in front of the TraCI connection (real implementation + factory) |
+| `src/strategy/` | Traffic light strategies: fixed, actuated, adaptive, Q-learning |
+| `src/batch/` | Headless batch mode: configuration, runner, trip statistics, CSV/JSON output |
+| `test/` | JUnit 5 tests with a fake TraCI connection |
+| `rl/` | Python: Q-learning training, trained policy, result plots ([details](rl/README.md)) |
+| `scenarios/` | Batch configurations, including the strategy comparison |
+| `resources/` | Stylesheet of the GUI |
+| `sumofiles/` | SUMO scenarios (Frankfurt, Langen, Offenbach, single intersection): networks, routes, and `.sumocfg` configurations |
 | `repo/` | In-project Maven repository containing the TraCI client library |
-| `docs/` | Screenshots / demo material for this README |
+| `docs/` | Screenshots and the results of the strategy comparison |
 
 The application loads `sumofiles/frankfurt/frankfurt_city.sumocfg` by default (see `src/controller/Main.java`).
