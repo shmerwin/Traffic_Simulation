@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -59,6 +60,8 @@ public class SimulationController {
     private final String config;
 
     private volatile boolean isAutoMode = true;
+    // true while a GUI refresh is waiting in the JavaFX queue
+    private final AtomicBoolean refreshQueued = new AtomicBoolean(false);
 
     // View & Navigation
     private FxMainFrame view;
@@ -135,9 +138,17 @@ public class SimulationController {
         }
     }
 
+    /**
+     * Asks the GUI to redraw. If the previous request has not been handled yet, no second one is queued:
+     * the pending refresh already shows the newest state. Without this, a slow redraw lets requests pile up
+     * in the JavaFX queue and the window lags further and further behind the simulation.
+     */
     private void refreshView() {
-        if (view != null) {
-            Platform.runLater(() -> view.refresh());
+        if (view != null && refreshQueued.compareAndSet(false, true)) {
+            Platform.runLater(() -> {
+                refreshQueued.set(false);
+                view.refresh();
+            });
         }
     }
 
