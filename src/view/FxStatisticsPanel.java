@@ -26,6 +26,12 @@ public class FxStatisticsPanel extends VBox {
     private LineChart<Number, Number> lineChart;
     private XYChart.Series<Number, Number> speedSeries;
 
+    // waiting vehicles and arrivals per minute over time
+    private LineChart<Number, Number> waitingChart;
+    private XYChart.Series<Number, Number> waitingSeries;
+    private LineChart<Number, Number> throughputChart;
+    private XYChart.Series<Number, Number> throughputSeries;
+
     // Travel time distribution chart
     private BarChart<String, Number> travelTimeChart;
     private XYChart.Series<String, Number> distributionSeries;
@@ -43,6 +49,10 @@ public class FxStatisticsPanel extends VBox {
         totalVehiclesLabel = new Label("0");
 
         setupSpeedChart();
+        waitingSeries = new XYChart.Series<>();
+        waitingChart = lineChart("Waiting Vehicles", "vehicles", waitingSeries);
+        throughputSeries = new XYChart.Series<>();
+        throughputChart = lineChart("Arrivals per Minute", "veh/min", throughputSeries);
         setupHistogram();
 
 
@@ -52,7 +62,7 @@ public class FxStatisticsPanel extends VBox {
 
         // Middle section: charts (grows to fill space)
         VBox chartsSection = new VBox(10);
-        chartsSection.getChildren().addAll(lineChart, travelTimeChart, edgeDensityChart);
+        chartsSection.getChildren().addAll(lineChart, waitingChart, throughputChart, travelTimeChart, edgeDensityChart);
         VBox.setVgrow(chartsSection, Priority.ALWAYS);
 
 
@@ -80,6 +90,28 @@ public class FxStatisticsPanel extends VBox {
         HBox.setHgrow(tile, Priority.ALWAYS);
         tile.setMaxWidth(Double.MAX_VALUE);
         return tile;
+    }
+
+    /** A line chart over the last 200 steps without point markers or legend. */
+    private static LineChart<Number, Number> lineChart(String title, String unit, XYChart.Series<Number, Number> series) {
+        NumberAxis xAxis = new NumberAxis();
+        xAxis.setLabel("Steps");
+        NumberAxis yAxis = new NumberAxis();
+        yAxis.setLabel(unit);
+        LineChart<Number, Number> chart = new LineChart<>(xAxis, yAxis);
+        chart.setTitle(title);
+        chart.setAnimated(false);
+        chart.setCreateSymbols(false);
+        chart.setLegendVisible(false);
+        chart.setPrefHeight(180);
+        chart.getData().add(series);
+        return chart;
+    }
+
+    private static void fill(XYChart.Series<Number, Number> series, List<? extends Number> values) {
+        List<XYChart.Data<Number, Number>> points = new java.util.ArrayList<>(values.size());
+        for (int i = 0; i < values.size(); i++) points.add(new XYChart.Data<>(i, values.get(i)));
+        series.getData().setAll(points);
     }
 
     private void setupSpeedChart() {
@@ -150,6 +182,9 @@ public class FxStatisticsPanel extends VBox {
         for (int i = 0; i < history.size(); i++) {
             speedSeries.getData().add(new XYChart.Data<>(i, history.get(i)));
         }
+
+        fill(waitingSeries, controller.getWaitingHistory());
+        fill(throughputSeries, controller.getThroughputHistory());
 
         // TravelTime chart
         int[] bins = controller.getTravelTimeBins();

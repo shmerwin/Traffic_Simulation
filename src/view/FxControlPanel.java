@@ -10,6 +10,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Separator;
 import javafx.util.StringConverter;
 import javafx.scene.control.Slider;
+import javafx.scene.control.ToggleButton;
 import javafx.geometry.Orientation;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -37,6 +38,7 @@ public class FxControlPanel extends HBox {
 
     private Button fitButton;
     private Runnable onFitMap = () -> {};
+    private java.util.function.Consumer<Boolean> onCongestionToggle = on -> {};
 
     public FxControlPanel(SimulationController controller) {
         this.controller = controller;
@@ -119,12 +121,15 @@ public class FxControlPanel extends HBox {
         });
         signalMode.setOnAction(e -> controller.setSignalMode(signalMode.getValue()));
 
+        ToggleButton congestion = new ToggleButton("Congestion");
+        congestion.selectedProperty().addListener((obs, old, on) -> onCongestionToggle.accept(on));
+
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         // Add all control components (children) to our HBox so they are displayed
         getChildren().addAll(titleBox, separator(), playButton, pauseButton, stepButton, separator(),
-                speedLabel, speedSlider, speedValue, separator(), signalLabel, signalMode, separator(), fitButton,
+                speedLabel, speedSlider, speedValue, separator(), signalLabel, signalMode, separator(), fitButton, congestion,
                 spacer, exportCsvButton, exportPdfButton);
     }
 
@@ -137,6 +142,11 @@ public class FxControlPanel extends HBox {
             case "rl" -> "Q-learning (RL)";
             default -> mode;
         };
+    }
+
+    /** Action of the "Congestion" toggle. */
+    public void setOnCongestionToggle(java.util.function.Consumer<Boolean> onCongestionToggle) {
+        this.onCongestionToggle = onCongestionToggle;
     }
 
     /** Action of the "Fit map" button. */

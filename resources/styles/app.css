@@ -307,3 +307,7 @@
     -fx-base: #2563eb;
     -fx-text-fill: white;
 }
+
+.scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}

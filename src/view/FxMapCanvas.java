@@ -87,6 +87,11 @@ public class FxMapCanvas extends Canvas {
     private boolean followVehicle;
     private Consumer<VehicleWrapper> onVehicleClicked = car -> {};
     private Map<String, EdgeWrapper> laneById = Map.of();
+    private boolean showCongestion;
+    private Map<String, List<EdgeWrapper>> lanesByEdge = Map.of();
+    private static final Color[] CONGESTION_COLORS = {
+            Color.web("#facc15", 0.55), Color.web("#f97316", 0.65), Color.web("#ef4444", 0.75)};
+    private static final int[] CONGESTION_LEVELS = {1, 3, 6}; // slow vehicles on an edge
     private static final Color COLOR_SELECTION = Color.web("#3b82f6");
 
     // cached image of the static map layers and the view it was rendered for
@@ -126,6 +131,12 @@ public class FxMapCanvas extends Canvas {
             lastMouseY = e.getY();
             draw();
         });
+    }
+
+    /** Shows or hides the congestion heat map. */
+    public void setShowCongestion(boolean show) {
+        showCongestion = show;
+        draw();
     }
 
     /** Called when the user clicks a vehicle on the map. */
@@ -329,6 +340,11 @@ public class FxMapCanvas extends Canvas {
             }
         }
 
+        // 6a. congestion heat map: edges with slow vehicles
+        if (showCongestion) {
+            drawCongestion(gc, s, minVisibleX, maxVisibleX, minVisibleY, maxVisibleY);
+        }
+
         // 6b. remaining route of the selected vehicle
         if (selectedCar != null && !selectedRoute.isEmpty()) {
             drawRoute(gc, s);
@@ -368,6 +384,7 @@ public class FxMapCanvas extends Canvas {
         // 9. overlay
         drawOverlay(gc, shownCars, edges.size(), lights == null ? 0 : lights.size());
         drawScaleBar(gc, s, h);
+        if (showCongestion) drawCongestionLegend(gc, w, h);
     }
 
     /**
@@ -732,6 +749,54 @@ public class FxMapCanvas extends Canvas {
         gc.restore();
         gc.setTextAlign(TextAlignment.LEFT);
         gc.setTextBaseline(VPos.BASELINE);
+    }
+
+    /**
+     * Colors every lane of an edge by the number of slow vehicles on it: yellow from 1, orange from 3, red from 6.
+     */
+    private void drawCongestion(GraphicsContext gc, double scale,
+                                double minX, double maxX, double minY, double maxY) {
+        if (lanesByEdge.isEmpty() || lanesByEdge.values().stream().mapToInt(List::size).sum() != controller.getMapEdges().size()) {
+            Map<String, List<EdgeWrapper>> lanes = new HashMap<>();
+            for (EdgeWrapper lane : controller.getMapEdges()) {
+                int underscore = lane.getId().lastIndexOf('_');
+                if (underscore > 0) lanes.computeIfAbsent(lane.getId().substring(0, underscore), k -> new java.util.ArrayList<>()).add(lane);
+            }
+            lanesByEdge = lanes;
+        }
+        gc.setLineCap(StrokeLineCap.BUTT);
+        for (Map.Entry<String, Integer> entry : controller.getCongestion().entrySet()) {
+            int level = -1;
+            for (int i = 0; i < CONGESTION_LEVELS.length; i++) {
+                if (entry.getValue() >= CONGESTION_LEVELS[i]) level = i;
+            }
+            if (level < 0) continue;
+            gc.setStroke(CONGESTION_COLORS[level]);
+            for (EdgeWrapper lane : lanesByEdge.getOrDefault(entry.getKey(), List.of())) {
+                if (isVisible(lane, minX, maxX, minY, maxY)) strokeLane(gc, lane, lane.getWidth(), scale);
+            }
+        }
+        gc.setLineCap(StrokeLineCap.ROUND);
+    }
+
+    /** Legend of the heat map in the lower right corner. */
+    private void drawCongestionLegend(GraphicsContext gc, double w, double h) {
+        String[] labels = {"1-2", "3-5", "6+"};
+        double boxW = 248;
+        double x = w - boxW - 14;
+        double y = h - 44;
+        gc.setFill(COLOR_OVERLAY);
+        gc.fillRoundRect(x, y, boxW, 32, 8, 8);
+        gc.setFont(Font.font("Segoe UI", 11));
+        gc.setFill(COLOR_TEXT);
+        gc.fillText("Slow vehicles per road", x + 10, y + 20);
+        for (int i = 0; i < labels.length; i++) {
+            double lx = x + 132 + i * 38;
+            gc.setFill(CONGESTION_COLORS[i].deriveColor(0, 1, 1, 1 / CONGESTION_COLORS[i].getOpacity()));
+            gc.fillRoundRect(lx, y + 11, 10, 10, 3, 3);
+            gc.setFill(COLOR_TEXT);
+            gc.fillText(labels[i], lx + 13, y + 20);
+        }
     }
 
     /**

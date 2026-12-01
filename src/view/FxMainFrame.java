@@ -4,6 +4,7 @@ import controller.SimulationController;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
@@ -67,6 +68,7 @@ public class FxMainFrame {
         // ControlPanel (Top)
         controlPanel = new FxControlPanel(controller);
         controlPanel.setOnFitMap(mapCanvas::fitToMap);
+        controlPanel.setOnCongestionToggle(mapCanvas::setShowCongestion);
         root.setTop(controlPanel);
 
         // Status bar (Bottom)
@@ -90,7 +92,10 @@ public class FxMainFrame {
 
         // Create and add Statistics Tab
         statisticsPanel = new FxStatisticsPanel(controller);
-        Tab statsTab = new Tab("Statistics", statisticsPanel);
+        ScrollPane statsScroll = new ScrollPane(statisticsPanel);
+        statsScroll.setFitToWidth(true);
+        statsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        Tab statsTab = new Tab("Statistics", statsScroll);
         statsTab.setClosable(false);
 
         infoTabs.getTabs().addAll(vehicleTab, lightsTab, statsTab);
