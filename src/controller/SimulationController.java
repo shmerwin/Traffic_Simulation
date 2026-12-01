@@ -5,6 +5,7 @@ import de.tudresden.sumo.cmd.Vehicletype;
 import de.tudresden.sumo.objects.SumoStringList;
 import javafx.application.Platform;
 import model.EdgeWrapper;
+import model.MapShape;
 import model.TrafficLightWrapper;
 import model.VehicleWrapper;
 import traci.TraciConnection;
@@ -328,6 +329,10 @@ public class SimulationController {
     public double getCurrentAvgSpeed() { return statistics.getCurrentAvgSpeed(); }
     public List<Double> getSpeedHistory() { return statistics.getSpeedHistory(); }
     public List<EdgeWrapper> getMapEdges() { return network.getMapEdges(); }
+    public List<MapShape> getJunctionShapes() { return network.getJunctionShapes(); }
+    public List<MapShape> getPolygons() { return network.getPolygons(); }
+    public long getCurrentStep() { return runner.getCurrentStep(); }
+    public boolean isConnected() { return runner.getConnection() != null && runner.isRunning(); }
     public Map<String, VehicleWrapper> getActiveVehicles() { return activeVehicles; }
     public Map<String, TrafficLightWrapper> getTrafficLights() { return network.getTrafficLights(); }
 }

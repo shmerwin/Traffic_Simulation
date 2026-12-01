@@ -1,6 +1,8 @@
 package controller;
 
+import de.tudresden.sumo.cmd.Junction;
 import de.tudresden.sumo.cmd.Lane;
+import de.tudresden.sumo.cmd.Polygon;
 import de.tudresden.sumo.cmd.Simulation;
 import de.tudresden.sumo.cmd.Trafficlight;
 import de.tudresden.sumo.objects.SumoBoundingBox;
@@ -8,10 +10,12 @@ import de.tudresden.sumo.objects.SumoGeometry;
 import de.tudresden.sumo.objects.SumoPosition2D;
 import de.tudresden.sumo.objects.SumoStringList;
 import model.EdgeWrapper;
+import model.MapShape;
 import model.TrafficLightWrapper;
 import traci.TraciConnection;
 
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -47,6 +51,62 @@ public class NetworkLoader {
 
         // Load the road network and traffic lights
         loadMapData(network);
+
+        // Shapes that are only used for drawing the map
+        loadJunctionShapes(network);
+        loadPolygons(network);
+    }
+
+    /**
+     * Loads the outline of every junction, so the map can draw intersections as closed areas.
+     */
+    private void loadJunctionShapes(RoadNetwork network) {
+        try {
+            for (String id : (SumoStringList) conn.do_job_get(Junction.getIDList())) {
+                SumoGeometry shape = (SumoGeometry) conn.do_job_get(Junction.getShape(id));
+                if (shape != null && shape.coords != null && shape.coords.size() >= 3) {
+                    network.getJunctionShapes().add(MapShape.of(id, "junction", shape.coords, true));
+                }
+            }
+        } catch (Exception e) {
+            log.log(Level.WARNING, "Could not load junction shapes: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Loads polygons from the scenario's additional files (e.g. buildings and parks from OpenStreetMap).
+     * Scenarios without polygons simply have none.
+     */
+    private void loadPolygons(RoadNetwork network) {
+        try {
+            for (String id : (SumoStringList) conn.do_job_get(Polygon.getIDList())) {
+                SumoGeometry shape = (SumoGeometry) conn.do_job_get(Polygon.getShape(id));
+                if (shape == null || shape.coords == null || shape.coords.size() < 2) continue;
+                String type = (String) conn.do_job_get(Polygon.getType(id));
+                // Polygon.getFilled does not decode with current SUMO versions (type mismatch in TraaS),
+                // so closed outlines are treated as areas and open ones as lines
+                network.getPolygons().add(MapShape.of(id, type, shape.coords, isClosed(shape)));
+            }
+            // draw large areas (parks, water) below buildings
+            network.getPolygons().sort(Comparator.comparingInt(NetworkLoader::drawOrder));
+            log.info("Loaded " + network.getJunctionShapes().size() + " junction shapes and "
+                    + network.getPolygons().size() + " polygons.");
+        } catch (Exception e) {
+            log.log(Level.WARNING, "Could not load polygons: " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean isClosed(SumoGeometry shape) {
+        SumoPosition2D first = shape.coords.get(0);
+        SumoPosition2D last = shape.coords.get(shape.coords.size() - 1);
+        return shape.coords.size() >= 3 && Math.hypot(first.x - last.x, first.y - last.y) < 0.01;
+    }
+
+    static int drawOrder(MapShape shape) {
+        String type = shape.type();
+        if (type.startsWith("building")) return 2;
+        if (type.startsWith("water") || type.startsWith("natural.water") || type.startsWith("waterway")) return 1;
+        return 0;
     }
 
     /**

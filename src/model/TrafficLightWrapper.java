@@ -37,6 +37,9 @@ public class TrafficLightWrapper {
     public static class SignalPoint {
         public double x, y;
         public Color color;
+        // direction of the lane at the stop line (radians) and lane width, used to draw a stop bar
+        public double angle;
+        public double width = 3.2;
         public SignalPoint(double x, double y) { this.x = x; this.y = y; this.color = Color.RED;}
     }
     // List of every light being controlled by the tls
@@ -66,7 +69,17 @@ public class TrafficLightWrapper {
                 SumoGeometry shape = (SumoGeometry) conn.do_job_get(Lane.getShape(laneId));
                 if (shape.coords != null && !shape.coords.isEmpty()) {
                     var lastPoint = shape.coords.get(shape.coords.size() - 1);
-                    signalPoints.add(new SignalPoint(lastPoint.x, lastPoint.y));
+                    SignalPoint point = new SignalPoint(lastPoint.x, lastPoint.y);
+                    if (shape.coords.size() >= 2) {
+                        var before = shape.coords.get(shape.coords.size() - 2);
+                        point.angle = Math.atan2(lastPoint.y - before.y, lastPoint.x - before.x);
+                    }
+                    try {
+                        point.width = (double) conn.do_job_get(Lane.getWidth(laneId));
+                    } catch (Exception ignored) {
+                        // keep the default width
+                    }
+                    signalPoints.add(point);
                 }
             }
         } catch (Exception e) {

@@ -1,6 +1,8 @@
 package controller;
 
+import de.tudresden.sumo.cmd.Junction;
 import de.tudresden.sumo.cmd.Lane;
+import de.tudresden.sumo.cmd.Polygon;
 import de.tudresden.sumo.cmd.Simulation;
 import de.tudresden.sumo.cmd.Trafficlight;
 import de.tudresden.sumo.cmd.Vehicle;
@@ -32,7 +34,9 @@ class SimulationControllerTest {
                 .answer(Lane.getAllowed("b_0"), strings()).answer(Lane.getDisallowed("b_0"), strings())
                 .answer(Simulation.findRoute("a", "a", "DEFAULT_VEHTYPE", 0.0, 0), new SumoStage())
                 .answer(Simulation.findRoute("b", "b", "DEFAULT_VEHTYPE", 0.0, 0), new SumoStage())
-                .answer(Trafficlight.getIDList(), strings());
+                .answer(Trafficlight.getIDList(), strings())
+                .answer(Junction.getIDList(), strings())
+                .answer(Polygon.getIDList(), strings());
         controller = new SimulationController("sumo", "test.sumocfg", (sumo, config) -> fake);
     }
 
