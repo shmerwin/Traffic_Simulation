@@ -74,6 +74,7 @@ public class SimulationController {
     private TrafficLightStrategy strategy;
     // true while a GUI refresh is waiting in the JavaFX queue
     private final AtomicBoolean refreshQueued = new AtomicBoolean(false);
+    private final Map<String, String> streetNames = new ConcurrentHashMap<>();
 
     // View & Navigation
     private FxMainFrame view;
@@ -330,6 +331,48 @@ public class SimulationController {
 
     public void pause() {
         runner.pause();
+    }
+
+    /** Advances the paused simulation by exactly one step. */
+    public void stepOnce() {
+        runner.stepOnce();
+    }
+
+    /**
+     * The edges a vehicle still has to drive, starting with the one it is on.
+     * @return an empty list if the vehicle is unknown
+     */
+    public List<String> getRemainingRoute(String vehicleId) {
+        TraciConnection conn = runner.getConnection();
+        if (conn == null) return List.of();
+        synchronized (traciLock) {
+            try {
+                List<String> route = new ArrayList<>((SumoStringList) conn.do_job_get(Vehicle.getRoute(vehicleId)));
+                int index = ((Number) conn.do_job_get(Vehicle.getRouteIndex(vehicleId))).intValue();
+                return index > 0 && index < route.size() ? route.subList(index, route.size()) : route;
+            } catch (Exception e) {
+                return List.of();
+            }
+        }
+    }
+
+    /**
+     * Street name of an edge from the network file, empty if it has none. Names are asked once and remembered.
+     */
+    public String getStreetName(String edgeId) {
+        if (edgeId == null || edgeId.isEmpty() || edgeId.startsWith(":")) return "";
+        return streetNames.computeIfAbsent(edgeId, id -> {
+            TraciConnection conn = runner.getConnection();
+            if (conn == null) return "";
+            synchronized (traciLock) {
+                try {
+                    Object name = conn.do_job_get(NetworkLoader.streetNameQuery(id));
+                    return name == null ? "" : name.toString();
+                } catch (Exception e) {
+                    return "";
+                }
+            }
+        });
     }
 
     // various getters and setters start here

@@ -126,4 +126,26 @@ class SimulationControllerTest {
     void unknownSignalModeIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> controller.setSignalMode("magic"));
     }
+
+    @Test
+    void remainingRouteStartsAtTheCurrentEdge() throws Exception {
+        fake.answer(Vehicle.getRoute("v1"), strings("a", "b", "c"))
+                .answer(Vehicle.getRouteIndex("v1"), 1);
+        controller.startConnection();
+
+        assertEquals(java.util.List.of("b", "c"), controller.getRemainingRoute("v1"));
+        assertEquals(java.util.List.of(), controller.getRemainingRoute("unknown"));
+    }
+
+    @Test
+    void streetNamesAreAskedOnce() throws Exception {
+        fake.answer(NetworkLoader.streetNameQuery("a"), "Zeil");
+        controller.startConnection();
+        int before = fake.queryCount(NetworkLoader.streetNameQuery("a"));
+
+        assertEquals("Zeil", controller.getStreetName("a"));
+        assertEquals("Zeil", controller.getStreetName("a"));
+        assertEquals(before + 1, fake.queryCount(NetworkLoader.streetNameQuery("a")));
+        assertEquals("", controller.getStreetName(":J1_0"), "lanes inside junctions have no street");
+    }
 }

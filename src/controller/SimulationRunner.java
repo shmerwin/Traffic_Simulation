@@ -31,6 +31,8 @@ public class SimulationRunner {
     // simulation state (volatile for visibility across threads)
     private volatile boolean isRunning = false;
     private volatile boolean isPaused = true;
+    // one step requested while paused ("Step" button)
+    private volatile boolean singleStep = false;
     private volatile int simDelay = 100; // delay in ms between steps
 
     // reporting metrics
@@ -72,7 +74,8 @@ public class SimulationRunner {
     private void runLoop(StepHandler handler, Runnable guiRefresh) {
         while (isRunning) {
             try {
-                if (!isPaused) {
+                if (!isPaused || singleStep) {
+                    singleStep = false;
                     step(handler);
 
                     // Notify GUI (Thread-Safe)
@@ -119,6 +122,11 @@ public class SimulationRunner {
 
     public void pause() { isPaused = true; }
     public void resume() { isPaused = false; }
+
+    /** Advances exactly one step if the simulation is paused. */
+    public void stepOnce() {
+        if (isPaused) singleStep = true;
+    }
 
     public void setSpeedMultiplier(int value) {
         if (value > 0) this.simDelay = 500 / value;
