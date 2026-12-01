@@ -1,5 +1,7 @@
 package controller;
 
+import de.tudresden.sumo.cmd.Simulation;
+import de.tudresden.sumo.cmd.Trafficlight;
 import de.tudresden.sumo.cmd.Vehicle;
 import de.tudresden.sumo.cmd.Vehicletype;
 import de.tudresden.sumo.objects.SumoStringList;
@@ -8,6 +10,8 @@ import model.EdgeWrapper;
 import model.MapShape;
 import model.TrafficLightWrapper;
 import model.VehicleWrapper;
+import strategy.TrafficLightStrategies;
+import strategy.TrafficLightStrategy;
 import traci.TraciConnection;
 import traci.TraciConnectionFactory;
 import view.FxMainFrame;
@@ -60,6 +64,14 @@ public class SimulationController {
     private final String config;
 
     private volatile boolean isAutoMode = true;
+
+    /** Traffic light control that can be chosen in the GUI; "adaptive" is the original auto mode. */
+    public static final List<String> SIGNAL_MODES = List.of("adaptive", "fixed", "actuated", "rl");
+    private volatile String signalMode = "adaptive";
+    // requested by the GUI, applied by the simulation thread before the next control step
+    private volatile String requestedSignalMode;
+    // strategy for every mode except "adaptive", which keeps using adaptiveLogic
+    private TrafficLightStrategy strategy;
     // true while a GUI refresh is waiting in the JavaFX queue
     private final AtomicBoolean refreshQueued = new AtomicBoolean(false);
 
@@ -128,13 +140,59 @@ public class SimulationController {
         statistics.update(activeVehicles.values());
 
         // Execute Traffic Logic (e.g. adaptive lights)
+        String requested = requestedSignalMode;
+        if (requested != null) {
+            requestedSignalMode = null;
+            applySignalMode(conn, requested);
+        }
         if (isAutoMode) {
-            adaptiveLogic.apply(network.getTrafficLights().values());
+            if (strategy == null) {
+                adaptiveLogic.apply(network.getTrafficLights().values());
+            } else {
+                double simTime = ((Number) conn.do_job_get(Simulation.getTime())).doubleValue();
+                strategy.control(conn, network.getTrafficLights().values(), simTime);
+            }
         }
 
         // Console Logging
         if (step % 100 == 0) {
             log.info("Step " + step + ": Active Vehicles: " + activeVehicles.size());
+        }
+    }
+
+    /**
+     * Switches the traffic light control. Called from the GUI; the change happens in the simulation thread
+     * before the next control step.
+     * @param mode one of {@link #SIGNAL_MODES}
+     */
+    public void setSignalMode(String mode) {
+        if (!SIGNAL_MODES.contains(mode)) throw new IllegalArgumentException("Unknown signal mode " + mode);
+        requestedSignalMode = mode;
+    }
+
+    public String getSignalMode() {
+        return signalMode;
+    }
+
+    /**
+     * Every traffic light is put back to the normal timing of its current phase first: actuated and RL hold
+     * green phases open on their own, and that hold would otherwise stay after switching to another mode.
+     */
+    private void applySignalMode(TraciConnection conn, String mode) {
+        if (mode.equals(signalMode)) return;
+        try {
+            TrafficLightStrategy next = mode.equals("adaptive") ? null : TrafficLightStrategies.create(mode);
+            for (TrafficLightWrapper tls : network.getTrafficLights().values()) {
+                if (tls.getNumPhases() > 0) {
+                    conn.do_job_set(Trafficlight.setPhase(tls.getId(), tls.getCurrentPhase()));
+                }
+            }
+            if (next != null) next.init(conn, network.getTrafficLights().values());
+            strategy = next;
+            signalMode = mode;
+            log.info("Traffic light control switched to " + mode);
+        } catch (Exception e) {
+            log.log(Level.WARNING, "Could not switch traffic light control to " + mode + ": " + e.getMessage(), e);
         }
     }
 

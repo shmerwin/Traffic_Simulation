@@ -8,6 +8,7 @@ import de.tudresden.sumo.cmd.Trafficlight;
 import de.tudresden.sumo.cmd.Vehicle;
 import de.tudresden.sumo.objects.SumoBoundingBox;
 import de.tudresden.sumo.objects.SumoStage;
+import de.tudresden.sumo.config.Constants;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,5 +100,30 @@ class SimulationControllerTest {
         });
 
         assertThrows(SimulationException.class, broken::startConnection);
+    }
+
+    @Test
+    void signalModeChangesBeforeTheNextControlStepAndResetsPhases() throws Exception {
+        fake.answer(Trafficlight.getIDList(), strings("J1"))
+                .answer(Vehicle.getIDList(), strings())
+                .answer(Simulation.getTime(), 10.0);
+        Fixtures.trafficLight(fake, "J1", java.util.List.of("a_0", "b_0"), "Gr", "yr", "rG", "ry");
+        controller.startConnection();
+
+        controller.setSignalMode("fixed");
+        assertEquals("adaptive", controller.getSignalMode(), "applied by the simulation thread, not immediately");
+
+        controller.afterStep(fake, 1);
+        assertEquals("fixed", controller.getSignalMode());
+        // the light is put back to the normal timing of its current phase once
+        assertEquals(1, fake.countSets(Constants.CMD_SET_TL_VARIABLE, Constants.TL_PHASE_INDEX));
+
+        controller.afterStep(fake, 2);
+        assertEquals(1, fake.countSets(Constants.CMD_SET_TL_VARIABLE, Constants.TL_PHASE_INDEX), "fixed time does not switch");
+    }
+
+    @Test
+    void unknownSignalModeIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> controller.setSignalMode("magic"));
     }
 }
