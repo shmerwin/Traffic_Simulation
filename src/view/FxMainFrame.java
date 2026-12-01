@@ -69,6 +69,13 @@ public class FxMainFrame {
         controlPanel = new FxControlPanel(controller);
         controlPanel.setOnFitMap(mapCanvas::fitToMap);
         controlPanel.setOnCongestionToggle(mapCanvas::setShowCongestion);
+        controlPanel.setOnScenarioChanged(() -> {
+            vehicleCard.hide();
+            mapCanvas.clearVehicleSelection();
+            mapCanvas.focusOn(null);
+            mapCanvas.fitToMap();
+            refresh();
+        });
         root.setTop(controlPanel);
 
         // Status bar (Bottom)

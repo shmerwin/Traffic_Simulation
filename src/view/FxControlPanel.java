@@ -38,6 +38,7 @@ public class FxControlPanel extends HBox {
 
     private Button fitButton;
     private Runnable onFitMap = () -> {};
+    private Runnable onScenarioChanged = () -> {};
     private java.util.function.Consumer<Boolean> onCongestionToggle = on -> {};
 
     public FxControlPanel(SimulationController controller) {
@@ -109,6 +110,23 @@ public class FxControlPanel extends HBox {
             }
         });
 
+        // map selection; switching stops the current simulation, the new map starts with Play
+        ComboBox<String> scenario = new ComboBox<>();
+        scenario.getItems().addAll(SimulationController.SCENARIOS.keySet());
+        SimulationController.SCENARIOS.forEach((name, file) -> {
+            if (file.equals(controller.getConfigFile())) scenario.setValue(name);
+        });
+        scenario.setOnAction(e -> {
+            String file = SimulationController.SCENARIOS.get(scenario.getValue());
+            if (file == null || file.equals(controller.getConfigFile())) return;
+            try {
+                controller.loadScenario(file);
+                onScenarioChanged.run();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
         // traffic light control, can be changed while the simulation runs
         Label signalLabel = new Label("Signals");
         signalLabel.getStyleClass().add("toolbar-label");
@@ -128,7 +146,7 @@ public class FxControlPanel extends HBox {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         // Add all control components (children) to our HBox so they are displayed
-        getChildren().addAll(titleBox, separator(), playButton, pauseButton, stepButton, separator(),
+        getChildren().addAll(titleBox, separator(), scenario, playButton, pauseButton, stepButton, separator(),
                 speedLabel, speedSlider, speedValue, separator(), signalLabel, signalMode, separator(), fitButton, congestion,
                 spacer, exportCsvButton, exportPdfButton);
     }
@@ -147,6 +165,11 @@ public class FxControlPanel extends HBox {
     /** Action of the "Congestion" toggle. */
     public void setOnCongestionToggle(java.util.function.Consumer<Boolean> onCongestionToggle) {
         this.onCongestionToggle = onCongestionToggle;
+    }
+
+    /** Called after another map was chosen. */
+    public void setOnScenarioChanged(Runnable onScenarioChanged) {
+        this.onScenarioChanged = onScenarioChanged;
     }
 
     /** Action of the "Fit map" button. */

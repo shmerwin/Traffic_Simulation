@@ -51,6 +51,7 @@ public class FxStatusBar extends HBox {
             state.getStyleClass().add("status-running");
         }
         step.setText("Step " + controller.getCurrentStep());
+        scenario.setText(controller.getConfigFile());
         vehicles.setText("Vehicles " + controller.getActiveVehicles().size());
         speed.setText(String.format(Locale.US, "Avg speed %.1f km/h", controller.getCurrentAvgSpeed()));
         signals.setText("Signals " + FxControlPanel.signalModeName(controller.getSignalMode()));
