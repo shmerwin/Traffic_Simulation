@@ -249,3 +249,31 @@
     -fx-text-fill: -app-text;
     -fx-font-weight: bold;
 }
+
+/* ---------- traffic light panel ---------- */
+
+.tls-name {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -app-text;
+}
+
+.list-secondary {
+    -fx-font-size: 11px;
+    -fx-text-fill: -app-muted;
+}
+
+.list-cell:selected .list-secondary {
+    -fx-text-fill: #dbeafe;
+}
+
+.signal-chip {
+    -fx-min-width: 10px;
+    -fx-min-height: 16px;
+    -fx-background-radius: 3;
+}
+
+.signal-red { -fx-background-color: #ef4444; }
+.signal-yellow { -fx-background-color: #facc15; }
+.signal-green { -fx-background-color: #22c55e; }
+.signal-off { -fx-background-color: #6b7280; }

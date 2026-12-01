@@ -28,6 +28,7 @@ import de.tudresden.sumo.objects.SumoPosition2D;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * The main drawing canvas responsible for rendering the simulation map.
@@ -67,6 +68,7 @@ public class FxMapCanvas extends Canvas {
     private static final double MARKINGS_FROM_SCALE = 3.0;   // pixels per meter
     private static final double OUTLINES_FROM_SCALE = 0.6;
     private static final double MIN_VEHICLE_PIXELS = 6.0;
+    private static final double FOCUS_ZOOM = 0.6;            // zoom level used when jumping to a traffic light
 
     // navigation state
     private double zoom = 1.0;
@@ -74,6 +76,11 @@ public class FxMapCanvas extends Canvas {
     private double camY = 0;
     private boolean firstLoad = true;
     private double lastMouseX, lastMouseY;
+
+    // traffic light selected in the side panel, highlighted on the map
+    private TrafficLightWrapper selectedLight;
+    private Consumer<TrafficLightWrapper> onTrafficLightClicked = tls -> {};
+    private static final Color COLOR_SELECTION = Color.web("#3b82f6");
 
     // cached image of the static map layers and the view it was rendered for
     private static final double LAYER_MARGIN = 0.35;        // extra area on each side, as a share of the view
@@ -114,6 +121,27 @@ public class FxMapCanvas extends Canvas {
         });
     }
 
+    /** Called when the user clicks a stop line on the map. */
+    public void setOnTrafficLightClicked(Consumer<TrafficLightWrapper> onTrafficLightClicked) {
+        this.onTrafficLightClicked = onTrafficLightClicked;
+    }
+
+    /**
+     * Highlights the traffic light and moves the view to it, zooming in if the map is shown too small to see it.
+     */
+    public void focusOn(TrafficLightWrapper tls) {
+        selectedLight = tls;
+        if (tls == null || tls.getSignalPoints().isEmpty()) {
+            draw();
+            return;
+        }
+        firstLoad = false;
+        camX = tls.getCenterX();
+        camY = tls.getCenterY();
+        zoom = Math.max(zoom, FOCUS_ZOOM);
+        draw();
+    }
+
     /** Centers the whole map in the view again (used by the "Fit map" button). */
     public void fitToMap() {
         firstLoad = true;
@@ -146,7 +174,9 @@ public class FxMapCanvas extends Canvas {
             for (TrafficLightWrapper tls : lights.values()) {
                 for (TrafficLightWrapper.SignalPoint pt : tls.getSignalPoints()) {
                     if (Math.hypot(pt.x - clickSimX, pt.y - clickSimY) < Math.max(4.0, minRadius)) {
-                        showTrafficLightInfo(tls);
+                        selectedLight = tls;
+                        onTrafficLightClicked.accept(tls);
+                        draw();
                         return;
                     }
                 }
@@ -168,14 +198,6 @@ public class FxMapCanvas extends Canvas {
                 "Color: " + car.getColor().toString();
 
         alert.setContentText(infoText);
-        alert.showAndWait();
-    }
-
-    private void showTrafficLightInfo(TrafficLightWrapper tls) {
-        Alert alert = Theme.alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Traffic Light Info");
-        alert.setHeaderText("Traffic Light: " + tls.getId());
-        alert.setContentText("Phase: " + tls.getCurrentPhase() + "\nWaiting Cars: " + tls.getWaitingVehicleCount());
         alert.showAndWait();
     }
 
@@ -298,9 +320,14 @@ public class FxMapCanvas extends Canvas {
             }
         }
 
+        // 8. selected traffic light
+        if (selectedLight != null && !selectedLight.getSignalPoints().isEmpty()) {
+            drawSelection(gc, selectedLight, s);
+        }
+
         gc.restore();
 
-        // 8. overlay
+        // 9. overlay
         drawOverlay(gc, shownCars, edges.size(), lights == null ? 0 : lights.size());
         drawScaleBar(gc, s, h);
     }
@@ -631,6 +658,42 @@ public class FxMapCanvas extends Canvas {
         gc.fillRect(-depth, -width / 2.0, depth, width);
 
         gc.restore();
+    }
+
+    /**
+     * A ring around all stop lines of the selected traffic light, with its name above it.
+     */
+    private void drawSelection(GraphicsContext gc, TrafficLightWrapper tls, double scale) {
+        double cx = tls.getCenterX();
+        double cy = tls.getCenterY();
+        double radius = 8;
+        for (TrafficLightWrapper.SignalPoint p : tls.getSignalPoints()) {
+            radius = Math.max(radius, Math.hypot(p.x - cx, p.y - cy) + 6);
+        }
+        radius = Math.max(radius, 14 / scale);
+
+        gc.setFill(COLOR_SELECTION.deriveColor(0, 1, 1, 0.12));
+        gc.fillOval(cx - radius, cy - radius, 2 * radius, 2 * radius);
+        gc.setStroke(COLOR_SELECTION);
+        gc.setLineWidth(2.5 / scale);
+        gc.strokeOval(cx - radius, cy - radius, 2 * radius, 2 * radius);
+
+        // label in screen orientation (the map transform flips the y axis)
+        gc.save();
+        gc.translate(cx, cy + radius);
+        gc.scale(1 / scale, -1 / scale);
+        gc.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 12));
+        String name = tls.getDisplayName();
+        double width = 7.2 * name.length() + 16;
+        gc.setFill(COLOR_OVERLAY);
+        gc.fillRoundRect(-width / 2, -30, width, 22, 8, 8);
+        gc.setFill(COLOR_TEXT);
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        gc.fillText(name, 0, -19);
+        gc.restore();
+        gc.setTextAlign(TextAlignment.LEFT);
+        gc.setTextBaseline(VPos.BASELINE);
     }
 
     private static Color signalColor(Color state) {

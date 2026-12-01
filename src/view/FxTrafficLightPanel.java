@@ -1,166 +1,227 @@
 package view;
 
 import controller.SimulationController;
-import model.TrafficLightWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.TitledPane;
-import javafx.scene.layout.VBox;
-import java.util.Map;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import model.TrafficLightWrapper;
 
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * panel to inspect and control traffic lights manually
  * allows switching phases for specific junctions
+ * <p>
+ * Traffic lights are listed by the names of their streets and can be searched by street name or id.
+ * Selecting one here shows it on the map; clicking a stop line on the map selects it here.
  */
 public class FxTrafficLightPanel extends VBox {
 
     private SimulationController controller;
-    private ComboBox<String> tlsSelector;
-    private Label statusLabel;
+    private final ObservableList<TrafficLightWrapper> lights = FXCollections.observableArrayList();
+    private final FilteredList<TrafficLightWrapper> filtered = new FilteredList<>(lights);
+    private final TextField searchField = new TextField();
+    private final ListView<TrafficLightWrapper> list = new ListView<>(filtered);
+    private final TitledPane listPane = new TitledPane();
+    private Label nameLabel;
+    private Label idLabel;
+    private HBox signalBox;
     private Label phaseLabel;
+    private Label waitingLabel;
     private Button nextPhaseButton;
     private TextField phaseDurationField;
     private Button setDurationButton;
-
+    private Consumer<TrafficLightWrapper> onSelect = tls -> {};
+    // the light whose signals are currently shown, to avoid rebuilding the signal chips every refresh
+    private String shownState = "";
 
     public FxTrafficLightPanel(SimulationController controller) {
         this.controller = controller;
         setSpacing(10);
         setPadding(new Insets(10));
 
-        // top panel for selection
-        VBox topBox = new VBox(5);
-        tlsSelector = new ComboBox<>();
-        tlsSelector.setMaxWidth(Double.MAX_VALUE);
-        tlsSelector.setOnAction(e -> updateInfo());
-        topBox.getChildren().add(tlsSelector);
-        TitledPane pane1 = new TitledPane("Select Junction", topBox);
-        pane1.setCollapsible(false);
+        // search and list
+        searchField.setPromptText("Search street or ID");
+        searchField.textProperty().addListener((obs, old, text) -> applyFilter(text));
+        list.setPlaceholder(new Label("Press Play to load the traffic lights"));
+        list.setPrefHeight(260);
+        list.setCellFactory(view -> new LightCell());
+        list.getSelectionModel().selectedItemProperty().addListener((obs, old, tls) -> {
+            shownState = "";
+            updateInfo();
+            if (tls != null) onSelect.accept(tls);
+        });
+        VBox listBox = new VBox(6, searchField, list);
+        VBox.setVgrow(list, Priority.ALWAYS);
+        listPane.setText("Traffic Lights");
+        listPane.setContent(listBox);
+        listPane.setCollapsible(false);
 
-        // center panel for information
-        VBox centerBox = new VBox(5);
-        statusLabel = new Label("State: -");
-        phaseLabel = new Label("Phase: -");
-        centerBox.getChildren().addAll(statusLabel, phaseLabel);
-        TitledPane pane2 = new TitledPane("Status", centerBox);
-        pane2.setCollapsible(false);
+        // status of the selected light
+        nameLabel = new Label("No traffic light selected");
+        nameLabel.getStyleClass().add("tls-name");
+        nameLabel.setWrapText(true);
+        idLabel = new Label("Click a stop line on the map or pick one from the list.");
+        idLabel.getStyleClass().add("hint");
+        idLabel.setWrapText(true);
+        signalBox = new HBox(3);
+        phaseLabel = new Label();
+        waitingLabel = new Label();
+        VBox statusBox = new VBox(6, nameLabel, idLabel, signalBox, phaseLabel, waitingLabel);
+        TitledPane statusPane = new TitledPane("Status", statusBox);
+        statusPane.setCollapsible(false);
 
-        // bottom panel for actions
-        VBox bottomBox = new VBox(5);
+        // manual control
         nextPhaseButton = new Button("Next Phase");
         nextPhaseButton.setMaxWidth(Double.MAX_VALUE);
-        nextPhaseButton.setDisable(true);
         nextPhaseButton.setOnAction(e -> switchPhase());
-        bottomBox.getChildren().add(nextPhaseButton);
-        TitledPane pane3 = new TitledPane("Control", bottomBox);
-        pane3.setCollapsible(false);
-
-        getChildren().addAll(pane1, pane2, pane3);
 
         phaseDurationField = new TextField("10");
         phaseDurationField.setPromptText("seconds");
-
         setDurationButton = new Button("Set Phase Duration (s)");
         setDurationButton.setMaxWidth(Double.MAX_VALUE);
         setDurationButton.setOnAction(e -> setPhaseDuration());
 
-        bottomBox.getChildren().addAll(phaseDurationField, setDurationButton);
+        VBox controlBox = new VBox(6, nextPhaseButton, phaseDurationField, setDurationButton);
+        TitledPane controlPane = new TitledPane("Control", controlBox);
+        controlPane.setCollapsible(false);
 
+        getChildren().addAll(listPane, statusPane, controlPane);
+        VBox.setVgrow(listPane, Priority.ALWAYS);
+        updateInfo();
+    }
+
+    /** Called when the user selects a traffic light in the list. */
+    public void setOnSelect(Consumer<TrafficLightWrapper> onSelect) {
+        this.onSelect = onSelect;
+    }
+
+    /** Selects the traffic light with this id (e.g. after a click on the map) and clears a search that hides it. */
+    public void select(String id) {
+        TrafficLightWrapper tls = controller.getTrafficLights().get(id);
+        if (tls == null) return;
+        if (!filtered.contains(tls)) searchField.clear();
+        list.getSelectionModel().select(tls);
+        list.scrollTo(tls);
+    }
+
+    public TrafficLightWrapper getSelected() {
+        return list.getSelectionModel().getSelectedItem();
     }
 
     /**
      * updates the panel content
-     * refreshes the combobox list and the status labels
+     * refreshes the list when traffic lights were loaded and the status of the selected one
      */
     public void update() {
         if (controller == null) {
             return;
         }
 
-        Map<String, TrafficLightWrapper> lights = controller.getTrafficLights();
-
-        // check if we need to update the list (simple check by size)
-        if (lights.size() != tlsSelector.getItems().size()) {
-            String selected = tlsSelector.getValue();
-            tlsSelector.getItems().clear();
-            tlsSelector.getItems().addAll(lights.keySet());
-
-            // restore selection if possible
-            if (selected != null && lights.containsKey(selected)) {
-                tlsSelector.setValue(selected);
-            }
+        Map<String, TrafficLightWrapper> all = controller.getTrafficLights();
+        if (all.size() != lights.size()) {
+            TrafficLightWrapper selected = getSelected();
+            lights.setAll(all.values());
+            lights.sort(Comparator.comparing(TrafficLightWrapper::getDisplayName, String.CASE_INSENSITIVE_ORDER));
+            listPane.setText("Traffic Lights (" + lights.size() + ")");
+            if (selected != null) list.getSelectionModel().select(selected);
         }
         updateInfo();
     }
 
-    private void updateInfo() {
-        if (controller == null) {
-            return;
-        }
+    private void applyFilter(String text) {
+        String query = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+        filtered.setPredicate(tls -> query.isEmpty()
+                || tls.getDisplayName().toLowerCase(Locale.ROOT).contains(query)
+                || tls.getId().toLowerCase(Locale.ROOT).contains(query));
+    }
 
-        String selectedId = tlsSelector.getValue();
+    private void updateInfo() {
+        TrafficLightWrapper tls = getSelected();
 
         // case: nothing selected
-        if (selectedId == null) {
-            statusLabel.setText("State: -");
-            phaseLabel.setText("Phase: -");
+        if (tls == null) {
+            nameLabel.setText("No traffic light selected");
+            idLabel.setText("Click a stop line on the map or pick one from the list.");
+            signalBox.getChildren().clear();
+            phaseLabel.setText("");
+            waitingLabel.setText("");
             nextPhaseButton.setDisable(true);
+            setDurationButton.setDisable(true);
+            shownState = "";
             return;
         }
 
         // case: something selected
-        TrafficLightWrapper tls = controller.getTrafficLights().get(selectedId);
-        if (tls != null) {
-            statusLabel.setText("State: " + tls.getCurrentState());
-
-            if (tls.getNumPhases() > 0) {
-                phaseLabel.setText("Phase Index: " + tls.getCurrentPhase());
-            } else {
-                phaseLabel.setText("Phase: " + tls.getCurrentPhase());
+        nameLabel.setText(tls.getDisplayName());
+        idLabel.setText("ID " + tls.getId());
+        if (!tls.getCurrentState().equals(shownState)) {
+            shownState = tls.getCurrentState();
+            signalBox.getChildren().clear();
+            for (char c : shownState.toCharArray()) {
+                Region chip = new Region();
+                chip.getStyleClass().addAll("signal-chip", signalClass(c));
+                signalBox.getChildren().add(chip);
             }
-
-            nextPhaseButton.setDisable(false);
         }
+        phaseLabel.setText(tls.getNumPhases() > 0
+                ? "Phase " + (tls.getCurrentPhase() + 1) + " of " + tls.getNumPhases()
+                : "Phase " + tls.getCurrentPhase() + " (program could not be read, cannot be switched)");
+        waitingLabel.setText("Waiting vehicles: " + tls.getWaitingVehicleCount());
+        nextPhaseButton.setDisable(tls.getNumPhases() <= 0);
+        setDurationButton.setDisable(false);
+    }
+
+    private static String signalClass(char state) {
+        return switch (state) {
+            case 'r', 'R' -> "signal-red";
+            case 'y', 'Y', 'u', 'U' -> "signal-yellow";
+            case 'g', 'G' -> "signal-green";
+            default -> "signal-off";
+        };
     }
 
     /**
      * helper to switch the traffic light phase
      */
     private void switchPhase() {
-        if (controller == null) {
+        TrafficLightWrapper tls = getSelected();
+        if (controller == null || tls == null) {
             return;
         }
-
-        String selectedId = tlsSelector.getValue();
-        if (selectedId != null) {
-            TrafficLightWrapper tls = controller.getTrafficLights().get(selectedId);
-            if (tls != null) {
-                tls.nextPhase();
-                updateInfo();
-            }
-        }
+        controller.nextTrafficLightPhase(tls.getId());
+        shownState = "";
+        updateInfo();
     }
 
     /**
      * Read the duration from the text field and apply it to the currently selected traffic light
      */
     private void setPhaseDuration() {
-        if (controller == null) return;
-
-        String selectedId = tlsSelector.getValue();
-        if (selectedId == null) return;
+        TrafficLightWrapper tls = getSelected();
+        if (controller == null || tls == null) return;
 
         try {
             double seconds = Double.parseDouble(phaseDurationField.getText().trim());
             if (seconds <= 0) throw new NumberFormatException();
 
             // Recommended: call through controller (thread-safe)
-            controller.setTrafficLightPhaseDuration(selectedId, seconds);
+            controller.setTrafficLightPhaseDuration(tls.getId(), seconds);
             updateInfo();
 
         } catch (NumberFormatException ex) {
@@ -171,4 +232,30 @@ public class FxTrafficLightPanel extends VBox {
         }
     }
 
+    /** List entry: street names, and the SUMO id below in small print. */
+    private static class LightCell extends ListCell<TrafficLightWrapper> {
+        private final Label name = new Label();
+        private final Label id = new Label();
+        private final VBox box = new VBox(1, name, id);
+
+        LightCell() {
+            id.getStyleClass().add("list-secondary");
+        }
+
+        @Override
+        protected void updateItem(TrafficLightWrapper tls, boolean empty) {
+            super.updateItem(tls, empty);
+            if (empty || tls == null) {
+                setGraphic(null);
+                setText(null);
+                return;
+            }
+            name.setText(tls.getDisplayName());
+            id.setText(tls.getId());
+            id.setVisible(!tls.getId().equals(tls.getDisplayName()));
+            id.setManaged(id.isVisible());
+            setText(null);
+            setGraphic(box);
+        }
+    }
 }

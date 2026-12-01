@@ -319,6 +319,15 @@ public class SimulationController {
         return filter.getActiveFilter();
     }
 
+    /** Switches a traffic light to its next phase (from the GUI, so the TraCI lock is taken). */
+    public void nextTrafficLightPhase(String tlsId) {
+        if (runner.getConnection() == null) return;
+        synchronized (traciLock) {
+            TrafficLightWrapper tls = network.getTrafficLights().get(tlsId);
+            if (tls != null) tls.nextPhase();
+        }
+    }
+
     public void setTrafficLightPhaseDuration(String tlsId, double seconds) {
         if (runner.getConnection() == null) return;
         synchronized (traciLock) {

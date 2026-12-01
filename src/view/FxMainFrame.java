@@ -74,6 +74,13 @@ public class FxMainFrame {
         statsTab.setClosable(false);
 
         infoTabs.getTabs().addAll(vehicleTab, lightsTab, statsTab);
+
+        // selecting a traffic light on the map or in the list keeps both in sync
+        mapCanvas.setOnTrafficLightClicked(tls -> {
+            infoTabs.getSelectionModel().select(lightsTab);
+            trafficLightPanel.select(tls.getId());
+        });
+        trafficLightPanel.setOnSelect(mapCanvas::focusOn);
         root.setRight(infoTabs);
 
         // Connect View to Controller
