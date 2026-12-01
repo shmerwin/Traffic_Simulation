@@ -1,39 +1,63 @@
 package view;
 
 import controller.SimulationController;
+import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Alert;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.TextAlignment;
 import javafx.scene.transform.Affine;
 import model.EdgeWrapper;
+import model.MapShape;
 import model.TrafficLightWrapper;
 import model.VehicleWrapper;
 import de.tudresden.sumo.objects.SumoPosition2D;
-import javafx.scene.image.Image;
 
 import java.util.List;
 import java.util.Map;
 
 /**
  * The main drawing canvas responsible for rendering the simulation map.
- * Enhanced: Vehicles now have borders and dynamic detail levels for better visibility.
+ * <p>
+ * The map is drawn in layers, bottom to top: background, polygons from the scenario (parks, water,
+ * buildings), road edges, junction areas, lanes, lane markings, stop lines of the traffic lights,
+ * vehicles and finally the overlay with the counters and a scale bar.
+ * Each layer is finished before the next starts, so lanes never cover each other's borders.
  */
 public class FxMapCanvas extends Canvas {
 
     private SimulationController controller;
-    private Image backgroundImage;
 
-    // colors
-    private static final Color COLOR_BACKGROUND = Color.rgb(30, 30, 30);
-    private static final Color COLOR_BACKGROUND_BACKUP = Color.LIGHTGREEN;
-    private static final Color COLOR_ROAD = Color.rgb(100, 100, 100);
-    private static final Color COLOR_ROAD_OUTLINE = Color.rgb(60, 60, 60);
-    private static final Color COLOR_KERB = Color.rgb(120, 120, 120);
+    // colors (dark map style)
+    private static final Color COLOR_BACKGROUND = Color.web("#1b1f24");
+    private static final Color COLOR_AREA = Color.web("#232830");
+    private static final Color COLOR_GREEN = Color.web("#1f3326");
+    private static final Color COLOR_WATER = Color.web("#1b2f47");
+    private static final Color COLOR_BUILDING = Color.web("#2e343c");
+    private static final Color COLOR_BUILDING_EDGE = Color.web("#3a414b");
+    private static final Color COLOR_ROAD = Color.web("#4a515b");
+    private static final Color COLOR_ROAD_EDGE = Color.web("#101317");
+    private static final Color COLOR_MARKING = Color.web("#c9ced6", 0.55);
+    private static final Color COLOR_SIGNAL_RED = Color.web("#ef4444");
+    private static final Color COLOR_SIGNAL_YELLOW = Color.web("#facc15");
+    private static final Color COLOR_SIGNAL_GREEN = Color.web("#22c55e");
+    private static final Color COLOR_SIGNAL_OFF = Color.web("#6b7280");
+    private static final Color COLOR_OVERLAY = Color.web("#0f1216", 0.78);
+    private static final Color COLOR_TEXT = Color.web("#e5e7eb");
+    private static final Color COLOR_TEXT_MUTED = Color.web("#9ca3af");
+
+    // details are only drawn when they are at least this many pixels wide
+    private static final double MIN_POLYGON_PIXELS = 2.0;
+    private static final double MARKINGS_FROM_SCALE = 3.0;   // pixels per meter
+    private static final double OUTLINES_FROM_SCALE = 0.6;
+    private static final double MIN_VEHICLE_PIXELS = 6.0;
 
     // navigation state
     private double zoom = 1.0;
@@ -44,8 +68,6 @@ public class FxMapCanvas extends Canvas {
 
     public FxMapCanvas(SimulationController controller) {
         this.controller = controller;
-
-        loadResourceBackgroundImage("/TrafficSimulation_Background.jpg");
 
         widthProperty().addListener(evt -> draw());
         heightProperty().addListener(evt -> draw());
@@ -66,31 +88,30 @@ public class FxMapCanvas extends Canvas {
             lastMouseX = e.getX();
             lastMouseY = e.getY();
             draw();
+        });
+    }
 
-        });}
-
-    private void loadResourceBackgroundImage(String path) {
-
-        var url = getClass().getResource(path);
-
-        if (url != null) {
-            this.backgroundImage = new Image(url.toExternalForm());
-        }
+    /** Centers the whole map in the view again (used by the "Fit map" button). */
+    public void fitToMap() {
+        firstLoad = true;
+        draw();
     }
 
     private void handleMouseClick(MouseEvent e) {
-        if (controller == null) return;
+        if (controller == null || !e.isStillSincePress()) return;
         double w = getWidth();
         double h = getHeight();
         double s = getScale();
         double clickSimX = (e.getX() - w / 2.0) / s + camX;
         double clickSimY = camY - (e.getY() - h / 2.0) / s;
+        // at small zoom levels vehicles are drawn larger than they are, so accept clicks on the drawn size
+        double minRadius = Math.max(2.0, MIN_VEHICLE_PIXELS / s);
 
         Map<String, VehicleWrapper> vehicles = controller.getActiveVehicles();
         if (vehicles != null) {
             for (VehicleWrapper car : vehicles.values()) {
                 double dist = Math.hypot(car.getX() - clickSimX, car.getY() - clickSimY);
-                if (dist < Math.max(2.0, car.getLength() / 2.0)) {
+                if (dist < Math.max(minRadius, car.getLength() / 2.0)) {
                     showVehicleInfo(car);
                     return;
                 }
@@ -100,7 +121,7 @@ public class FxMapCanvas extends Canvas {
         if (lights != null) {
             for (TrafficLightWrapper tls : lights.values()) {
                 for (TrafficLightWrapper.SignalPoint pt : tls.getSignalPoints()) {
-                    if (Math.hypot(pt.x - clickSimX, pt.y - clickSimY) < 4.0) {
+                    if (Math.hypot(pt.x - clickSimX, pt.y - clickSimY) < Math.max(4.0, minRadius)) {
                         showTrafficLightInfo(tls);
                         return;
                     }
@@ -110,7 +131,7 @@ public class FxMapCanvas extends Canvas {
     }
 
     private void showVehicleInfo(VehicleWrapper car) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = Theme.alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Vehicle Info");
         alert.setHeaderText("Vehicle Details");
 
@@ -127,7 +148,7 @@ public class FxMapCanvas extends Canvas {
     }
 
     private void showTrafficLightInfo(TrafficLightWrapper tls) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = Theme.alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Traffic Light Info");
         alert.setHeaderText("Traffic Light: " + tls.getId());
         alert.setContentText("Phase: " + tls.getCurrentPhase() + "\nWaiting Cars: " + tls.getWaitingVehicleCount());
@@ -149,10 +170,23 @@ public class FxMapCanvas extends Canvas {
     @Override
     public double prefHeight(double width) { return 600.0; }
 
+    /**
+     * Zooms towards the mouse position: the map point under the cursor stays where it is.
+     */
     private void handleScroll(ScrollEvent e) {
         double factor = 1.1;
+        double w = getWidth();
+        double h = getHeight();
+        double before = getScale();
+        double mouseSimX = (e.getX() - w / 2.0) / before + camX;
+        double mouseSimY = camY - (e.getY() - h / 2.0) / before;
+
         if (e.getDeltaY() < 0) zoom /= factor;
         else zoom *= factor;
+
+        double after = getScale();
+        camX = mouseSimX - (e.getX() - w / 2.0) / after;
+        camY = mouseSimY + (e.getY() - h / 2.0) / after;
         draw();
     }
 
@@ -163,11 +197,7 @@ public class FxMapCanvas extends Canvas {
         double h = getHeight();
         GraphicsContext gc = getGraphicsContext2D();
 
-        if (backgroundImage != null) {
-            gc.setFill(COLOR_BACKGROUND);
-        } else {
-            gc.setFill(COLOR_BACKGROUND_BACKUP);
-        }
+        gc.setFill(COLOR_BACKGROUND);
         gc.fillRect(0, 0, w, h);
 
         if (controller == null) return;
@@ -175,8 +205,7 @@ public class FxMapCanvas extends Canvas {
         double mapHeight = controller.getMapHeight();
 
         if (mapWidth == 0 || mapHeight == 0) {
-            gc.setStroke(Color.WHITE);
-            gc.strokeText("Press Play to load Map", 20, 20);
+            drawEmptyState(gc, w, h);
             return;
         }
 
@@ -204,29 +233,69 @@ public class FxMapCanvas extends Canvas {
         t.appendScale(s, -s);
         t.appendTranslation(-camX, -camY);
         gc.setTransform(t);
+        gc.setLineCap(StrokeLineCap.ROUND);
+        gc.setLineJoin(StrokeLineJoin.ROUND);
 
-
-        if (backgroundImage != null) {
-            gc.save();
-            double centerX = controller.getMapMinX() + mapWidth / 2.0;
-            double centerY = controller.getMapMinY() + mapHeight / 2.0;
-            gc.translate(centerX, centerY);
-            gc.scale(1, -1);
-            gc.drawImage(backgroundImage, -mapWidth / 2.0, -mapHeight / 2.0, mapWidth, mapHeight);
-            gc.restore();
+        // 1. polygons of the scenario (parks, water, buildings)
+        for (MapShape polygon : controller.getPolygons()) {
+            if (polygon.extent() * s >= MIN_POLYGON_PIXELS
+                    && polygon.intersects(minVisibleX, maxVisibleX, minVisibleY, maxVisibleY)) {
+                drawPolygon(gc, polygon, s);
+            }
         }
 
-        boolean simpleDraw = s < 1.5;
-
+        // 2.-4. roads: dark edges first, then junction areas, then the lane surfaces on top
         List<EdgeWrapper> edges = controller.getMapEdges();
-        if (edges != null) {
-            for (EdgeWrapper edge : edges){
+        if (s >= OUTLINES_FROM_SCALE) {
+            gc.setStroke(COLOR_ROAD_EDGE);
+            for (EdgeWrapper edge : edges) {
                 if (isVisible(edge, minVisibleX, maxVisibleX, minVisibleY, maxVisibleY)) {
-                    drawEdge(gc, edge, s, simpleDraw);
+                    strokeLane(gc, edge, edge.getWidth() + 0.8, s);
+                }
+            }
+        }
+        gc.setFill(COLOR_ROAD);
+        for (MapShape junction : controller.getJunctionShapes()) {
+            if (junction.intersects(minVisibleX, maxVisibleX, minVisibleY, maxVisibleY)) {
+                gc.fillPolygon(junction.xs(), junction.ys(), junction.size());
+            }
+        }
+        gc.setStroke(COLOR_ROAD);
+        for (EdgeWrapper edge : edges) {
+            if (isVisible(edge, minVisibleX, maxVisibleX, minVisibleY, maxVisibleY)) {
+                strokeLane(gc, edge, edge.getWidth(), s);
+            }
+        }
+
+        // 5. dashed lines between neighbouring lanes of the same road
+        if (s >= MARKINGS_FROM_SCALE) {
+            gc.setStroke(COLOR_MARKING);
+            gc.setLineWidth(0.15);
+            gc.setLineCap(StrokeLineCap.BUTT);
+            gc.setLineDashes(3.0, 6.0);
+            for (EdgeWrapper edge : edges) {
+                if (isVisible(edge, minVisibleX, maxVisibleX, minVisibleY, maxVisibleY)) {
+                    drawLaneMarking(gc, edge);
+                }
+            }
+            gc.setLineDashes((double[]) null);
+            gc.setLineCap(StrokeLineCap.ROUND);
+        }
+
+        // 6. stop lines of the traffic lights, colored by their current signal
+        Map<String, TrafficLightWrapper> lights = controller.getTrafficLights();
+        if (lights != null) {
+            for (TrafficLightWrapper tls : lights.values()) {
+                for (TrafficLightWrapper.SignalPoint signal : tls.getSignalPoints()) {
+                    if (signal.x >= minVisibleX && signal.x <= maxVisibleX &&
+                            signal.y >= minVisibleY && signal.y <= maxVisibleY) {
+                        drawSignal(gc, signal, s);
+                    }
                 }
             }
         }
 
+        // 7. vehicles
         Map<String, VehicleWrapper> vehicles = controller.getActiveVehicles();
         int shownCars = 0;
 
@@ -243,51 +312,103 @@ public class FxMapCanvas extends Canvas {
             }
         }
 
-        Map<String, TrafficLightWrapper> lights = controller.getTrafficLights();
-        if (lights != null) {
-            for (TrafficLightWrapper tls : lights.values()) {
-                for (TrafficLightWrapper.SignalPoint signal : tls.getSignalPoints()) {
-                    if (signal.x >= minVisibleX && signal.x <= maxVisibleX &&
-                            signal.y >= minVisibleY && signal.y <= maxVisibleY) {
-                        drawSignal(gc, signal);
-                    }
-                }
-            }
-        }
-
         gc.restore();
 
-        if (backgroundImage == null) gc.setFill(Color.BLACK);
-        else gc.setFill(Color.WHITE);
-
-        gc.setFont(Font.font("SansSerif", FontWeight.BOLD, 12));
-        int carCount = shownCars;
-        int streetCount = (edges != null) ? edges.size() : 0;
-        gc.fillText("Cars: " + carCount + " | Streets: " + streetCount, 20, 30);
-        gc.fillText("Zoom: " + String.format("%.2f", zoom), 20, 50);
-        gc.fillText("Filter: " + controller.getActiveFilter(), 20, 70);
+        // 8. overlay
+        drawOverlay(gc, shownCars, edges.size(), lights == null ? 0 : lights.size());
+        drawScaleBar(gc, s, h);
     }
 
-    private void drawEdge(GraphicsContext gc, EdgeWrapper edge, double scale, boolean simpleDraw) {
-        List<SumoPosition2D> points = edge.getShapePoints();
-        if (points.isEmpty()) return;
+    private void drawEmptyState(GraphicsContext gc, double w, double h) {
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        gc.setFill(COLOR_TEXT);
+        gc.setFont(Font.font("Segoe UI", FontWeight.SEMI_BOLD, 18));
+        gc.fillText("No simulation loaded", w / 2.0, h / 2.0 - 14);
+        gc.setFill(COLOR_TEXT_MUTED);
+        gc.setFont(Font.font("Segoe UI", 13));
+        gc.fillText("Press  ▶ Play  to start SUMO and load the map", w / 2.0, h / 2.0 + 14);
+        gc.setTextAlign(TextAlignment.LEFT);
+        gc.setTextBaseline(VPos.BASELINE);
+    }
 
+    private void drawPolygon(GraphicsContext gc, MapShape polygon, double scale) {
+        String type = polygon.type();
+        if (!polygon.filled()) {
+            gc.setStroke(COLOR_BUILDING_EDGE);
+            gc.setLineWidth(1.0 / scale);
+            gc.strokePolyline(polygon.xs(), polygon.ys(), polygon.size());
+            return;
+        }
+        if (type.startsWith("building")) {
+            gc.setFill(COLOR_BUILDING);
+            gc.fillPolygon(polygon.xs(), polygon.ys(), polygon.size());
+            if (polygon.extent() * scale > 12) {
+                gc.setStroke(COLOR_BUILDING_EDGE);
+                gc.setLineWidth(1.0 / scale);
+                gc.strokePolygon(polygon.xs(), polygon.ys(), polygon.size());
+            }
+            return;
+        }
+        gc.setFill(isGreen(type) ? COLOR_GREEN : isWater(type) ? COLOR_WATER : COLOR_AREA);
+        gc.fillPolygon(polygon.xs(), polygon.ys(), polygon.size());
+    }
+
+    private static boolean isGreen(String type) {
+        return type.startsWith("leisure") || type.contains("park") || type.contains("grass")
+                || type.contains("forest") || type.contains("wood") || type.contains("meadow")
+                || type.contains("garden") || type.contains("scrub") || type.contains("cemetery")
+                || type.contains("farmland") || type.contains("orchard");
+    }
+
+    private static boolean isWater(String type) {
+        return type.contains("water") || type.contains("river") || type.contains("basin");
+    }
+
+    /**
+     * Strokes the lane center line with the given width in meters, but at least one pixel.
+     */
+    private void strokeLane(GraphicsContext gc, EdgeWrapper edge, double width, double scale) {
+        List<SumoPosition2D> points = edge.getShapePoints();
+        if (points.size() < 2) return;
+
+        gc.setLineWidth(Math.max(width, 1.0 / scale));
         gc.beginPath();
         gc.moveTo(points.get(0).x, points.get(0).y);
         for (int i = 1; i < points.size(); i++) gc.lineTo(points.get(i).x, points.get(i).y);
+        gc.stroke();
+    }
 
-        double streetWidth = edge.getWidth();
+    /**
+     * Draws a dashed line on the right border of every lane that has another lane of the same road to its right.
+     * SUMO numbers lanes from the right (index 0), so this is every lane with an index above 0.
+     */
+    private void drawLaneMarking(GraphicsContext gc, EdgeWrapper edge) {
+        String id = edge.getId();
+        if (id.startsWith(":")) return; // lanes inside junctions have no markings
+        int underscore = id.lastIndexOf('_');
+        if (underscore < 0 || id.substring(underscore + 1).equals("0")) return;
 
-        if (!simpleDraw) {
-            gc.setStroke(COLOR_KERB);
-            gc.setLineWidth(streetWidth + 0.8);
-            gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
-            gc.stroke();
+        List<SumoPosition2D> points = edge.getShapePoints();
+        int n = points.size();
+        if (n < 2) return;
+        double offset = edge.getWidth() / 2.0;
+
+        gc.beginPath();
+        for (int i = 0; i < n; i++) {
+            // direction around this point, averaged over the neighbouring segments
+            SumoPosition2D a = points.get(Math.max(0, i - 1));
+            SumoPosition2D b = points.get(Math.min(n - 1, i + 1));
+            double dx = b.x - a.x;
+            double dy = b.y - a.y;
+            double len = Math.hypot(dx, dy);
+            if (len == 0) continue;
+            // right-hand normal of the driving direction
+            double x = points.get(i).x + dy / len * offset;
+            double y = points.get(i).y - dx / len * offset;
+            if (i == 0) gc.moveTo(x, y);
+            else gc.lineTo(x, y);
         }
-
-        gc.setStroke(COLOR_ROAD);
-        gc.setLineWidth(streetWidth);
-        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
         gc.stroke();
     }
 
@@ -299,20 +420,23 @@ public class FxMapCanvas extends Canvas {
         double w = car.getWidth();
         double l = car.getLength();
 
-        double minPixels = 4.0;
         double currentSizePixels = l * scale;
         double drawScale = 1.0;
 
-        if (currentSizePixels < minPixels) {
-            drawScale = minPixels / currentSizePixels;
+        if (currentSizePixels < MIN_VEHICLE_PIXELS) {
+            drawScale = MIN_VEHICLE_PIXELS / currentSizePixels;
         }
 
         double halfL = (l / 2.0) * drawScale;
         double halfW = (w / 2.0) * drawScale;
 
         if (drawScale > 2.0) {
+            // too small for details: a colored body with a dark outline so it stands out from the road
             gc.setFill(car.getColor());
-            gc.fillRoundRect(-halfL, -halfW, l * drawScale, w * drawScale, w*0.5, w*0.5);
+            gc.fillRoundRect(-halfL, -halfW, l * drawScale, w * drawScale, w * 0.5 * drawScale, w * 0.5 * drawScale);
+            gc.setStroke(Color.BLACK);
+            gc.setLineWidth(1.0 / scale);
+            gc.strokeRoundRect(-halfL, -halfW, l * drawScale, w * drawScale, w * 0.5 * drawScale, w * 0.5 * drawScale);
             gc.restore();
             return;
         }
@@ -365,44 +489,76 @@ public class FxMapCanvas extends Canvas {
         gc.restore();
     }
 
-    private void drawSignal(GraphicsContext gc, TrafficLightWrapper.SignalPoint signal) {
-        double baseW = 1.5;
-        double baseH = 4.0;
-
+    /**
+     * Draws the stop line at the end of a controlled lane in the color of its signal.
+     */
+    private void drawSignal(GraphicsContext gc, TrafficLightWrapper.SignalPoint signal, double scale) {
         gc.save();
         gc.translate(signal.x, signal.y);
+        gc.rotate(Math.toDegrees(signal.angle));
 
-        gc.setFill(Color.rgb(50, 50, 50));
-        gc.fillRoundRect(-baseW/2, -baseH/2, baseW, baseH, 0.5, 0.5);
-
-        double lampSize = 1.0;
-        gc.setFill(signal.color.equals(Color.RED) ? Color.RED : Color.rgb(60, 0, 0));
-        gc.fillOval(-lampSize/2, -baseH/2 + 0.3, lampSize, lampSize);
-
-        gc.setFill(signal.color.equals(Color.YELLOW) ? Color.YELLOW : Color.rgb(60, 60, 0));
-        gc.fillOval(-lampSize/2, -lampSize/2, lampSize, lampSize);
-
-        gc.setFill(signal.color.equals(Color.GREEN) || signal.color.equals(Color.LIME) ? Color.LIME : Color.rgb(0, 60, 0));
-        gc.fillOval(-lampSize/2, baseH/2 - 0.3 - lampSize, lampSize, lampSize);
+        double depth = Math.max(1.0, 3.0 / scale);
+        double width = Math.max(signal.width, 4.0 / scale);
+        gc.setFill(signalColor(signal.color));
+        gc.fillRect(-depth, -width / 2.0, depth, width);
 
         gc.restore();
     }
-    private boolean isVisible(EdgeWrapper edge, double minX, double maxX, double minY, double maxY) {
-        List<SumoPosition2D> points = edge.getShapePoints();
-        if (points.isEmpty()) return false;
 
-        double eMinX = Double.MAX_VALUE, eMaxX = -Double.MAX_VALUE;
-        double eMinY = Double.MAX_VALUE, eMaxY = -Double.MAX_VALUE;
-
-        for (SumoPosition2D p : points) {
-            if (p.x < eMinX) eMinX = p.x;
-            if (p.x > eMaxX) eMaxX = p.x;
-            if (p.y < eMinY) eMinY = p.y;
-            if (p.y > eMaxY) eMaxY = p.y;
-        }
-
-        return (eMinX <= maxX && eMaxX >= minX && eMinY <= maxY && eMaxY >= minY);
+    private static Color signalColor(Color state) {
+        if (Color.RED.equals(state)) return COLOR_SIGNAL_RED;
+        if (Color.YELLOW.equals(state) || Color.ORANGE.equals(state)) return COLOR_SIGNAL_YELLOW;
+        if (Color.GREEN.equals(state) || Color.LIME.equals(state)) return COLOR_SIGNAL_GREEN;
+        return COLOR_SIGNAL_OFF;
     }
 
-}
+    private void drawOverlay(GraphicsContext gc, int shownCars, int lanes, int trafficLights) {
+        String[] lines = {
+                "Vehicles shown   " + shownCars,
+                "Lanes / signals  " + lanes + " / " + trafficLights,
+                "Filter           " + controller.getActiveFilter(),
+        };
+        gc.setFont(Font.font("Consolas", 12));
+        double boxW = 230;
+        double boxH = 16 + lines.length * 18;
+        gc.setFill(COLOR_OVERLAY);
+        gc.fillRoundRect(12, 12, boxW, boxH, 10, 10);
+        gc.setFill(COLOR_TEXT);
+        for (int i = 0; i < lines.length; i++) {
+            gc.fillText(lines[i], 24, 34 + i * 18);
+        }
+    }
 
+    /**
+     * Scale bar in the lower left corner with a round length between 60 and 150 pixels.
+     */
+    private void drawScaleBar(GraphicsContext gc, double scale, double h) {
+        double[] steps = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000};
+        double meters = steps[steps.length - 1];
+        for (double step : steps) {
+            if (step * scale >= 60) {
+                meters = step;
+                break;
+            }
+        }
+        double px = meters * scale;
+        double x = 20;
+        double y = h - 24;
+
+        gc.setFill(COLOR_OVERLAY);
+        gc.fillRoundRect(x - 8, y - 22, px + 16, 34, 8, 8);
+        gc.setStroke(COLOR_TEXT);
+        gc.setLineWidth(2);
+        gc.strokeLine(x, y, x + px, y);
+        gc.strokeLine(x, y - 5, x, y + 3);
+        gc.strokeLine(x + px, y - 5, x + px, y + 3);
+        gc.setFill(COLOR_TEXT);
+        gc.setFont(Font.font("Segoe UI", 11));
+        gc.fillText(meters >= 1000 ? String.format("%.0f km", meters / 1000) : String.format("%.0f m", meters), x, y - 8);
+    }
+
+    private boolean isVisible(EdgeWrapper edge, double minX, double maxX, double minY, double maxY) {
+        if (edge.getShapePoints().isEmpty()) return false;
+        return edge.getMinX() <= maxX && edge.getMaxX() >= minX && edge.getMinY() <= maxY && edge.getMaxY() >= minY;
+    }
+}

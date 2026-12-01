@@ -93,4 +93,10 @@ public class EdgeWrapper {
      */
     public List<SumoPosition2D> getShapePoints() { return shapePoints; }
     public double getWidth() { return width; }
+
+    // bounding box of the lane shape, used to skip lanes outside the visible area
+    public double getMinX() { return minX; }
+    public double getMaxX() { return maxX; }
+    public double getMinY() { return minY; }
+    public double getMaxY() { return maxY; }
 }

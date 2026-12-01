@@ -164,7 +164,7 @@ public class FxTrafficLightPanel extends VBox {
             updateInfo();
 
         } catch (NumberFormatException ex) {
-            Alert a = new Alert(Alert.AlertType.WARNING);
+            Alert a = Theme.alert(Alert.AlertType.WARNING);
             a.setHeaderText("Invalid duration");
             a.setContentText("Please enter a positive number (seconds).");
             a.showAndWait();

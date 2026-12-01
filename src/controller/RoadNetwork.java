@@ -1,6 +1,7 @@
 package controller;
 
 import model.EdgeWrapper;
+import model.MapShape;
 import model.TrafficLightWrapper;
 
 import java.util.ArrayList;
@@ -19,6 +20,10 @@ public class RoadNetwork {
     // Cache for valid spawning edges to avoid "No route found" errors
     private final List<String> drivableEdges = new ArrayList<>();
     private final Map<String, TrafficLightWrapper> trafficLights = new HashMap<>();
+    // areas of the junctions, drawn so intersections are closed surfaces
+    private final List<MapShape> junctionShapes = new ArrayList<>();
+    // buildings, parks, water etc. from the scenario's additional files (sorted from bottom to top layer)
+    private final List<MapShape> polygons = new ArrayList<>();
 
     // dynamic map boundaries
     private double mapMinX, mapMinY, mapMaxX, mapMaxY;
@@ -31,6 +36,8 @@ public class RoadNetwork {
     public List<EdgeWrapper> getMapEdges() { return mapEdges; }
     public List<String> getDrivableEdges() { return drivableEdges; }
     public Map<String, TrafficLightWrapper> getTrafficLights() { return trafficLights; }
+    public List<MapShape> getJunctionShapes() { return junctionShapes; }
+    public List<MapShape> getPolygons() { return polygons; }
 
     public double getMapWidth() { return mapMaxX - mapMinX; }
     public double getMapHeight() { return mapMaxY - mapMinY; }

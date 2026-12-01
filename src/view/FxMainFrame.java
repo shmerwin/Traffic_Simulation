@@ -1,7 +1,6 @@
 package view;
 
 import controller.SimulationController;
-import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -23,6 +22,7 @@ public class FxMainFrame {
     private FxTrafficLightPanel trafficLightPanel;
     private FxStatisticsPanel statisticsPanel;
     private TabPane infoTabs;
+    private FxStatusBar statusBar;
 
     /**
      * Configures the primary stage and initializes all sub-panels.
@@ -30,15 +30,14 @@ public class FxMainFrame {
      * @param controller The simulation controller reference
      */
     public FxMainFrame(Stage stage, SimulationController controller) {
-        stage.setTitle("SUMO Traffic Simulation");
+        stage.setTitle("Traffic Simulation");
         BorderPane root = new BorderPane();
 
         // MapCanvas (Center)
         mapCanvas = new FxMapCanvas(controller);
         // Canvas wrapped in a StackPane to automatically resize and fill the available space in the center
         StackPane mapHolder = new StackPane(mapCanvas);
-        mapHolder.setPadding(new Insets(5));
-        mapHolder.setStyle("-fx-background-color: #1e1e1e;");
+        mapHolder.setStyle("-fx-background-color: #1b1f24;");
         // for the canvas to resize dynamically to match the window size
         mapCanvas.widthProperty().bind(mapHolder.widthProperty());
         mapCanvas.heightProperty().bind(mapHolder.heightProperty());
@@ -47,11 +46,17 @@ public class FxMainFrame {
 
         // ControlPanel (Top)
         controlPanel = new FxControlPanel(controller);
+        controlPanel.setOnFitMap(mapCanvas::fitToMap);
         root.setTop(controlPanel);
+
+        // Status bar (Bottom)
+        statusBar = new FxStatusBar(controller, controller.getConfigFile());
+        root.setBottom(statusBar);
 
         // Info Tabs (Right)
         infoTabs = new TabPane();
-        infoTabs.setPrefWidth(320);
+        infoTabs.getStyleClass().add("side-tabs");
+        infoTabs.setPrefWidth(340);
 
         // Create and add Vehicle Tab
         vehiclePanel = new FxVehiclePanel(controller);
@@ -76,6 +81,7 @@ public class FxMainFrame {
 
         // Create the scene containing the layout (root) with a default size and display the window
         Scene scene = new Scene(root, 1200, 800);
+        Theme.apply(scene);
         stage.setScene(scene);
         stage.show();
 
@@ -93,6 +99,9 @@ public class FxMainFrame {
         }
         if (statisticsPanel != null){
             statisticsPanel.update();
+        }
+        if (statusBar != null) {
+            statusBar.update();
         }
         // vehicle panel does not need constant updates unless opened
     }

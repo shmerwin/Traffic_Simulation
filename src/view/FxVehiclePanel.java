@@ -59,19 +59,20 @@ public class FxVehiclePanel extends VBox {
         pane1.setCollapsible(false);
 
         Label infoLabel = new Label("1. Press Play\n2. Load Data\n3. Spawn");
-        infoLabel.setStyle("-fx-text-alignment: center; -fx-text-fill: gray;");
+        infoLabel.getStyleClass().add("hint");
 
         Button loadBtn = new Button("Load Data");
         loadBtn.setMaxWidth(Double.MAX_VALUE);
         loadBtn.setOnAction(e -> updateLists());
 
         Button spawnBtn = new Button("Spawn Single");
+        spawnBtn.getStyleClass().add("primary");
         spawnBtn.setMaxWidth(Double.MAX_VALUE);
         spawnBtn.setOnAction(e -> spawnVehicle());
 
         Button stressBtn = new Button("Spawn 50 Cars");
         stressBtn.setMaxWidth(Double.MAX_VALUE);
-        stressBtn.setStyle("-fx-text-fill: red; -fx-font-weight: bold;");
+        stressBtn.getStyleClass().add("danger");
         stressBtn.setOnAction(e -> {
             if (this.controller != null) {
                 String selectedRoute = routeSelector.getValue();
@@ -152,7 +153,7 @@ public class FxVehiclePanel extends VBox {
         double speedKmh = speedSpinner.getValue();
 
         if (speedKmh < 30.0) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
+            Alert alert = Theme.alert(Alert.AlertType.WARNING);
             alert.setTitle("Velocitywarning");
             alert.setHeaderText("Too slow!");
             alert.setContentText("The speed needs to be above 30km/h");
@@ -161,7 +162,7 @@ public class FxVehiclePanel extends VBox {
         }
 
         if (speedKmh > 50.0) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
+            Alert alert = Theme.alert(Alert.AlertType.WARNING);
             alert.setTitle("Velocitywarning");
             alert.setHeaderText("Too fast!");
             alert.setContentText("The velocity can be max 50 km/h.");
@@ -170,7 +171,7 @@ public class FxVehiclePanel extends VBox {
         }
 
         if (route == null || route.startsWith("No routes")) {
-            Alert alert = new Alert(Alert.AlertType.WARNING);
+            Alert alert = Theme.alert(Alert.AlertType.WARNING);
             alert.setTitle("Invalid Route");
             alert.setHeaderText(null);
             alert.setContentText("Please choose a valid route.");

@@ -39,16 +39,16 @@ public class FxStatisticsPanel extends VBox {
         setSpacing(10);
         setPadding(new Insets(10));
 
-        avgSpeedLabel = new Label("Avg Speed: 0.00 km/h");
-        totalVehiclesLabel = new Label("Vehicles: 0");
+        avgSpeedLabel = new Label("0.0 km/h");
+        totalVehiclesLabel = new Label("0");
 
         setupSpeedChart();
         setupHistogram();
 
 
         // Top section: labels
-        HBox topSection = new HBox(20);
-        topSection.getChildren().addAll(avgSpeedLabel, totalVehiclesLabel);
+        HBox topSection = new HBox(10);
+        topSection.getChildren().addAll(tile(avgSpeedLabel, "Average speed"), tile(totalVehiclesLabel, "Vehicles"));
 
         // Middle section: charts (grows to fill space)
         VBox chartsSection = new VBox(10);
@@ -70,6 +70,18 @@ public class FxStatisticsPanel extends VBox {
         getChildren().addAll(topSection, chartsSection, bottomSection);
     }
 
+    /** A small box with a big value and a caption below. */
+    private static VBox tile(Label value, String caption) {
+        value.getStyleClass().add("stat-value");
+        Label captionLabel = new Label(caption);
+        captionLabel.getStyleClass().add("stat-caption");
+        VBox tile = new VBox(2, value, captionLabel);
+        tile.getStyleClass().add("stat-tile");
+        HBox.setHgrow(tile, Priority.ALWAYS);
+        tile.setMaxWidth(Double.MAX_VALUE);
+        return tile;
+    }
+
     private void setupSpeedChart() {
         NumberAxis xAxis = new NumberAxis();
         xAxis.setLabel("Steps");
@@ -79,6 +91,8 @@ public class FxStatisticsPanel extends VBox {
         lineChart = new LineChart<>(xAxis, yAxis);
         lineChart.setTitle("Speed History");
         lineChart.setAnimated(false);
+        lineChart.setCreateSymbols(false);
+        lineChart.setLegendVisible(false);
         lineChart.setPrefHeight(200);
 
         speedSeries = new XYChart.Series<>();
@@ -95,6 +109,7 @@ public class FxStatisticsPanel extends VBox {
         travelTimeChart = new BarChart<>(xAxis, yAxis);
         travelTimeChart.setTitle("Travel Time Distribution");
         travelTimeChart.setAnimated(false);
+        travelTimeChart.setLegendVisible(false);
         travelTimeChart.setPrefHeight(250);
 
         distributionSeries = new XYChart.Series<>();
@@ -110,6 +125,7 @@ public class FxStatisticsPanel extends VBox {
         edgeDensityChart = new BarChart<>(edgeXAxis, edgeYAxis);
         edgeDensityChart.setTitle("Vehicle Density per Edge");
         edgeDensityChart.setAnimated(false);
+        edgeDensityChart.setLegendVisible(false);
         edgeDensityChart.setPrefHeight(250);
 
         edgeDensitySeries = new XYChart.Series<>();
@@ -126,8 +142,8 @@ public class FxStatisticsPanel extends VBox {
         Map<String, VehicleWrapper> vehicles = controller.getActiveVehicles();
         List<Double> history = controller.getSpeedHistory();
 
-        avgSpeedLabel.setText(String.format("Avg Speed: %.2f km/h", avgSpeed));
-        totalVehiclesLabel.setText("Vehicles: " + vehicles.size());
+        avgSpeedLabel.setText(String.format("%.1f km/h", avgSpeed));
+        totalVehiclesLabel.setText(String.valueOf(vehicles.size()));
 
         // speed chart
         speedSeries.getData().clear();

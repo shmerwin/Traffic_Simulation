@@ -46,7 +46,8 @@ public class VehicleWrapper {
     private void fetchStaticData() {
         try {
             SumoColor sc = (SumoColor) conn.do_job_get(Vehicle.getColor(id));
-            int r = RGBLimiter(sc.r); int g = RGBLimiter(sc.g); int b = RGBLimiter(sc.b);
+            // TraaS stores the channels as signed bytes, so 255 arrives as -1
+            int r = RGBLimiter(sc.r & 0xFF); int g = RGBLimiter(sc.g & 0xFF); int b = RGBLimiter(sc.b & 0xFF);
             this.color = Color.rgb(r, g, b);
             this.length = (double) conn.do_job_get(Vehicle.getLength(id));
             this.width = (double) conn.do_job_get(Vehicle.getWidth(id));
