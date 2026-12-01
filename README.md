@@ -4,10 +4,11 @@ A Java desktop application for controlling and monitoring the [Eclipse SUMO](htt
 
 **Tech stack:** Java 21 · JavaFX 21 · SUMO / TraCI (TraaS) · Apache PDFBox · Maven
 
-![Traffic Simulation – Frankfurt network with statistics](docs/screenshot.png)
+![Traffic Simulation – following a vehicle through Frankfurt](docs/demo.gif)
 
-<sub>Frankfurt am Main with buildings and parks from OpenStreetMap, stop lines in signal colors and live statistics.
-[Overview of the whole network](docs/screenshot-overview.png).</sub>
+<sub>Following a vehicle through Frankfurt am Main: its remaining route in blue, the congestion heat map on,
+stop lines in their signal colors. [Screenshot](docs/screenshot.png) ·
+[overview of the whole network](docs/screenshot-overview.png).</sub>
 
 ## Team
 
@@ -31,18 +32,21 @@ Sherwin Nourinfar authored about two thirds of the commits. Main areas:
 ## Further development (after the team project)
 
 The team project ended in January 2026. Everything in this section was added afterwards by Sherwin Nourinfar alone,
-as small pull requests on top of the team's code ([#33](https://github.com/shmerwin/Traffic_Simulation/pull/33) to [#41](https://github.com/shmerwin/Traffic_Simulation/pull/41)).
+as small pull requests on top of the team's code ([#33](https://github.com/shmerwin/Traffic_Simulation/pull/33) to [#49](https://github.com/shmerwin/Traffic_Simulation/pull/49)).
 The team's features and the GUI's behaviour were kept; team code was only changed where a refactoring or a bug fix required it.
 
 | Area | What changed |
 | --- | --- |
 | **Build & CI** | Maven Wrapper (`./mvnw`), JUnit 5, GitHub Actions: build + tests, Python tests, and a short batch run against a real SUMO installation |
 | **Architecture** | `SimulationController` (829 lines) split into `SimulationRunner`, `NetworkLoader`/`RoadNetwork`, `VehicleSpawner`, `AdaptiveTrafficLightLogic`, `SimulationStatistics`/`VehicleFilter` and `ReportExporter`; an interface (`traci.TraciConnection`) in front of TraCI makes everything testable without SUMO |
-| **Tests** | about 70 unit tests with a fake TraCI connection |
+| **Tests** | about 100 unit tests with a fake TraCI connection |
 | **Headless batch mode** | reproducible runs from a `.properties` file (map, duration, traffic volume, seed, strategy); key figures as CSV/JSON |
 | **Traffic light strategies** | one interface, four implementations: fixed time, vehicle-actuated, the team's adaptive logic, and a reinforcement learning agent (tabular Q-learning, trained in Python, executed in Java) |
 | **Experiment** | comparison of the four strategies over 10 seeds, see [Strategy comparison](#strategy-comparison) |
 | **Map & GUI** | map drawn in layers with junction areas, buildings, parks and water from OpenStreetMap, lane markings and stop lines in signal colors; dark theme, toolbar, status bar, zoom to cursor, scale bar |
+| **Performance** | TraCI subscriptions instead of ~1,300 single queries per step, cached static map layers, at most one queued GUI refresh: Frankfurt runs at 127 instead of 14.5 steps/s and 75 instead of 10 frames/s, with identical results |
+| **Traffic lights in the GUI** | names from the streets ("Zeil / Hasengasse" instead of junction ids), search, selection on the map and in the list; switch between fixed, actuated, adaptive and RL control while the simulation runs |
+| **Exploring the traffic** | follow a vehicle and see its remaining route, single steps, congestion heat map, live charts of waiting vehicles and arrivals per minute, close a road (accident) and watch the detours, choose the map in the GUI |
 | **Bug fix** | vehicle colors read from SUMO were wrong (signed bytes), so all vehicles were drawn black |
 
 ## Core features
@@ -156,9 +160,15 @@ Alternatively, import the project as a Maven project in your IDE and run `contro
 
 In the application:
 
-1. Press **Play** to start SUMO and open the TraCI connection.
-2. Drag to move the map, scroll to zoom (towards the mouse), **Fit map** shows the whole network again.
-3. Use the panels on the right to control traffic lights, spawn vehicles, and view statistics; click a vehicle or a stop line for details.
+1. Pick a map (Frankfurt, Offenbach, Langen or the single intersection) and press **Play** to start SUMO.
+2. Drag to move the map, scroll to zoom (towards the mouse), **Fit map** shows the whole network again. **Step** advances a paused simulation by one second.
+3. **Signals** switches the traffic light control while the simulation runs; **Congestion** colors roads by the number of slow vehicles.
+4. Click a vehicle for its details, its route and **Follow**; click a stop line to select the traffic light. Right-click a road to close it (accident) or open it again.
+5. The tabs on the right spawn vehicles, search and control traffic lights, and show live statistics.
+
+| Traffic light search | Closed road with detour | Congestion and live charts |
+| --- | --- | --- |
+| ![Traffic light search](docs/features/traffic-light-search.png) | ![Closed road](docs/features/road-closure.png) | ![Heat map and charts](docs/features/congestion-heatmap.png) |
 
 ### Headless batch mode
 
