@@ -73,4 +73,31 @@ class SimulationStatisticsTest {
 
         assertArrayEquals(new int[]{2, 0, 0, 0, 0}, bins);
     }
+
+    @Test
+    void countsWaitingVehiclesPerStep() {
+        statistics.update(List.of(car("stopped", 0, "e1"), car("moving", 5, "e1"), car("also", 0.05, "e2")), 0);
+
+        assertEquals(List.of(2), statistics.getWaitingHistory());
+    }
+
+    @Test
+    void throughputIsTheNumberOfArrivalsInTheLastMinute() {
+        for (int step = 0; step < 60; step++) statistics.update(List.of(), 1);
+        assertEquals(60, statistics.getThroughputHistory().get(59));
+
+        // after another 30 quiet steps only the last 30 arrivals are within the minute
+        for (int step = 0; step < 30; step++) statistics.update(List.of(), 0);
+        List<Integer> history = statistics.getThroughputHistory();
+        assertEquals(30, history.get(history.size() - 1));
+    }
+
+    @Test
+    void congestionCountsSlowVehiclesPerEdgeWithoutJunctions() {
+        var congestion = statistics.slowVehiclesPerEdge(List.of(
+                car("a", 0, "e1"), car("b", 1, "e1"), car("c", 10, "e1"),
+                car("d", 0, "e2"), car("e", 0, ":J1_0")), 2.0);
+
+        assertEquals(java.util.Map.of("e1", 2, "e2", 1), congestion);
+    }
 }

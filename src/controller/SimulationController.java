@@ -138,7 +138,8 @@ public class SimulationController {
     void afterStep(TraciConnection conn, long step) throws Exception {
         // Fetch Logic & Data
         refreshData(conn);
-        statistics.update(activeVehicles.values());
+        int arrived = ((Number) conn.do_job_get(Simulation.getArrivedNumber())).intValue();
+        statistics.update(activeVehicles.values(), arrived);
 
         // Execute Traffic Logic (e.g. adaptive lights)
         String requested = requestedSignalMode;
@@ -449,6 +450,13 @@ public class SimulationController {
     }
     public double getCurrentAvgSpeed() { return statistics.getCurrentAvgSpeed(); }
     public List<Double> getSpeedHistory() { return statistics.getSpeedHistory(); }
+    public List<Integer> getWaitingHistory() { return statistics.getWaitingHistory(); }
+    public List<Integer> getThroughputHistory() { return statistics.getThroughputHistory(); }
+
+    /** Vehicles per edge slower than 7 km/h (stop-and-go or standing), respecting the active filter. */
+    public Map<String, Integer> getCongestion() {
+        return statistics.slowVehiclesPerEdge(activeVehicles.values(), 2.0);
+    }
     public List<EdgeWrapper> getMapEdges() { return network.getMapEdges(); }
     public List<MapShape> getJunctionShapes() { return network.getJunctionShapes(); }
     public List<MapShape> getPolygons() { return network.getPolygons(); }

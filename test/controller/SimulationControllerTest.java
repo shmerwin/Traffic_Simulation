@@ -37,7 +37,8 @@ class SimulationControllerTest {
                 .answer(Simulation.findRoute("b", "b", "DEFAULT_VEHTYPE", 0.0, 0), new SumoStage())
                 .answer(Trafficlight.getIDList(), strings())
                 .answer(Junction.getIDList(), strings())
-                .answer(Polygon.getIDList(), strings());
+                .answer(Polygon.getIDList(), strings())
+                .answer(Simulation.getArrivedNumber(), 0);
         controller = new SimulationController("sumo", "test.sumocfg", (sumo, config) -> fake);
     }
 

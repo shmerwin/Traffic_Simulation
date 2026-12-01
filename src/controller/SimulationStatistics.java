@@ -21,6 +21,14 @@ public class SimulationStatistics {
     private volatile double currentAvgSpeed = 0.0;
     private final int maxHistoryPoints = 200;
 
+    // vehicles standing still (as SUMO counts them for waiting time) and arrivals per minute, over time
+    private final List<Integer> waitingHistory = new ArrayList<>();
+    private final List<Integer> throughputHistory = new ArrayList<>();
+    private final java.util.ArrayDeque<Integer> arrivalsLastMinute = new java.util.ArrayDeque<>();
+    private int arrivalsInWindow = 0;
+    static final int STEPS_PER_MINUTE = 60;
+    static final double HALTING_SPEED = 0.1; // m/s, SUMO's threshold for "halting"
+
     public SimulationStatistics(VehicleFilter filter) {
         this.filter = filter;
     }
@@ -29,6 +37,51 @@ public class SimulationStatistics {
      * Updates the running average speed history based on the active filter.
      */
     public void update(Collection<VehicleWrapper> vehicles) {
+        update(vehicles, 0);
+    }
+
+    /**
+     * Updates all histories after a simulation step.
+     * @param arrived vehicles that reached their destination in this step (all vehicles, not filtered)
+     */
+    public void update(Collection<VehicleWrapper> vehicles, int arrived) {
+        int waiting = 0;
+        for (VehicleWrapper car : vehicles) {
+            if (filter.matches(car) && car.getSpeed() < HALTING_SPEED) waiting++;
+        }
+        addCapped(waitingHistory, waiting);
+
+        // rolling sum over the last minute of simulated time (one step = one second)
+        arrivalsLastMinute.addLast(arrived);
+        arrivalsInWindow += arrived;
+        if (arrivalsLastMinute.size() > STEPS_PER_MINUTE) arrivalsInWindow -= arrivalsLastMinute.removeFirst();
+        addCapped(throughputHistory, arrivalsInWindow);
+
+        updateSpeed(vehicles);
+    }
+
+    private void addCapped(List<Integer> history, int value) {
+        synchronized (history) {
+            history.add(value);
+            if (history.size() > maxHistoryPoints) history.remove(0);
+        }
+    }
+
+    /**
+     * Congestion per edge for the heat map: how many matching vehicles on the edge are slower than
+     * {@code slowSpeed} (internal junction lanes are ignored).
+     */
+    public Map<String, Integer> slowVehiclesPerEdge(Collection<VehicleWrapper> vehicles, double slowSpeed) {
+        Map<String, Integer> counts = new HashMap<>();
+        for (VehicleWrapper car : vehicles) {
+            String road = car.getRoadId();
+            if (road == null || road.isEmpty() || road.startsWith(":") || !filter.matches(car)) continue;
+            if (car.getSpeed() < slowSpeed) counts.merge(road, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    private void updateSpeed(Collection<VehicleWrapper> vehicles) {
         double totalSpeed = 0;
         int count = 0;
 
@@ -115,4 +168,6 @@ public class SimulationStatistics {
 
     public double getCurrentAvgSpeed() { return currentAvgSpeed; }
     public List<Double> getSpeedHistory() { return new ArrayList<>(speedHistory); }
+    public List<Integer> getWaitingHistory() { synchronized (waitingHistory) { return new ArrayList<>(waitingHistory); } }
+    public List<Integer> getThroughputHistory() { synchronized (throughputHistory) { return new ArrayList<>(throughputHistory); } }
 }
