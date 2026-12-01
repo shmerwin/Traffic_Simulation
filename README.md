@@ -53,6 +53,68 @@ Simulating a large network like Frankfurt caused significant performance problem
 
 Vehicles are equipped with rerouting devices, allowing them to find alternative paths autonomously when they encounter congestion caused by signal adjustments or high-density traffic injections.
 
+## Strategy comparison
+
+Four traffic light strategies were compared on a single four-arm intersection (`sumofiles/intersection/`,
+two lanes per direction). The demand changes over the hour: first east-west is the main road, then traffic is balanced,
+then north-south is the main road. Each strategy ran for one simulated hour on the same 10 seeds (1-10), so every strategy
+sees exactly the same arrivals. The RL agent was trained on other seeds (1000-1149).
+
+| Strategy | How it decides |
+| --- | --- |
+| `fixed` | static program from the network: 42 s green, 3 s yellow per direction |
+| `actuated` | virtual detectors 30 m before the stop line; green lasts 5-60 s and ends when no vehicle is on a green detector and someone waits on red |
+| `adaptive` | the auto mode of the team's GUI: switch after 5 s if cars wait on red and nothing flows on green, after 30 s if both sides have traffic, at the latest after 60 s |
+| `rl` | tabular Q-learning, see [`rl/README.md`](rl/README.md): state = phase, queue on green, queue on red, green time; action = keep or switch every 5 s |
+
+### Results (normal demand, 10 seeds)
+
+![Comparison of the strategies](docs/results/comparison.png)
+
+| Strategy | Mean waiting time [s] | Mean travel time [s] | Throughput [veh/h] | Stops per vehicle |
+| --- | --- | --- | --- | --- |
+| fixed | 46.6 ± 6.3 | 105.3 ± 7.4 | 1937 ± 38 | 2.0 ± 0.3 |
+| actuated | **4.0 ± 0.4** | **55.6 ± 0.5** | **1997 ± 44** | **0.5 ± 0.0** |
+| adaptive | 43.5 ± 34.3 | 106.6 ± 46.0 | 1926 ± 64 | 2.6 ± 1.7 |
+| rl | 5.5 ± 0.4 | 58.1 ± 0.6 | 1996 ± 44 | 0.7 ± 0.0 |
+
+Mean ± standard deviation over the seeds. With 30 % more traffic (`scale=1.3`):
+
+| Strategy | Mean waiting time [s] | Mean travel time [s] | Throughput [veh/h] | Stops per vehicle |
+| --- | --- | --- | --- | --- |
+| fixed | 88.2 ± 5.6 | 163.2 ± 7.9 | 2415 ± 45 | 3.7 ± 0.2 |
+| actuated | 12.7 ± 3.1 | **68.6 ± 4.7** | 2583 ± 54 | **1.0 ± 0.2** |
+| adaptive | 122.2 ± 5.6 | 211.7 ± 8.0 | 2186 ± 44 | 6.8 ± 0.3 |
+| rl | **12.3 ± 2.8** | 70.2 ± 4.6 | **2585 ± 53** | 1.3 ± 0.2 |
+
+Full tables with 95 % confidence intervals and paired differences: [`comparison.md`](docs/results/comparison.md) and
+[`comparison_scale1.3.md`](docs/results/comparison_scale1.3.md); the raw runs are in the CSV files next to them.
+The learning curve of the agent is in [`training.png`](docs/results/training.png).
+
+### What this shows
+
+- **RL clearly beats fixed time and the adaptive logic** on every seed (paired comparison), e.g. 41 s less waiting per vehicle than fixed time.
+- **RL does not beat the classic actuated control.** At normal demand actuated is better on every seed
+  (1.5 s less waiting, 2.4 s less travel time). With 30 % more traffic, which the agent never saw in training,
+  the two are on par: the difference in waiting time (-0.4 s) is not significant, and actuated still has fewer stops.
+  A well-tuned rule-based controller is a strong baseline on a single isolated intersection. An advantage of RL
+  would more likely show in coordinated networks, which this setup does not cover.
+- **The team's adaptive logic is unstable.** On average it is close to fixed time but varies a lot between seeds, and under
+  heavy traffic it is worse than fixed time with almost 7 stops per vehicle. A likely cause: right after a switch the
+  cars on the new green lanes are still standing, so the rule "more than half of the cars on green are halting = jam"
+  fires and ends the green again after the 5 s minimum, and the lights keep switching back and forth.
+  The rule looks only at halting cars, not at how long the queue has been discharging.
+- Limits: one intersection, synthetic demand, one hour per run, a small state space for the agent.
+
+Reproduce:
+
+```bash
+./mvnw package -DskipTests
+java -jar target/TrafficSimulation-1.0-SNAPSHOT.jar --batch scenarios/comparison.properties
+java -jar target/TrafficSimulation-1.0-SNAPSHOT.jar --batch scenarios/comparison.properties scale=1.3 output=docs/results/comparison_scale1.3.csv
+python rl/plot_results.py docs/results/comparison.csv --out docs/results
+```
+
 ## Prerequisites
 
 - **JDK 21** or newer (the project is compiled with `maven.compiler.source/target = 21`).
