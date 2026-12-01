@@ -52,3 +52,4 @@ nbproject/
 .venv/
 __pycache__/
 results/
+*.log.lck
